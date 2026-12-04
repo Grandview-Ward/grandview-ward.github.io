@@ -59,6 +59,8 @@
   function nextSunday(from) { var d = parse(from || today()); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return iso(d); }
   function days(dow, n, from) { var out = [], d = parse(from || today()); d.setDate(d.getDate() + ((+dow - d.getDay()) % 7 + 7) % 7); for (var i = 0; i < n; i++) { out.push(iso(d)); d.setDate(d.getDate() + 7); } return out; }
   function addMin(t, m) { var x = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!x) return t; var v = +x[1] * 60 + +x[2] + m; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); }
+  /* First Sunday of the month is fast & testimony meeting, unless the program for that Sunday says otherwise. */
+  function fastSunday(d, date) { var s = ((d && d.sundays) || []).filter(function (x) { return x.date === date; })[0]; if (s && s.fast === 'yes') return true; if (s && s.fast === 'no') return false; var t = parse(date); return !!t && t.getDay() === 0 && t.getDate() <= 7; }
   function sundays(n, from) { var out = [], d = parse(nextSunday(from)); for (var i = 0; i < n; i++) { out.push(iso(d)); d.setDate(d.getDate() + 7); } return out; }
   function fmtTime(t) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return t || '';
@@ -287,7 +289,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
