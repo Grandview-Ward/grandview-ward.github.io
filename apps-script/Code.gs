@@ -276,7 +276,8 @@ function deleteEvent_(eventId) {
 
 /* ------------------------------------------------------------------ sheet helpers */
 
-function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+var SHEET_ID = '1xIW1sfUvPhbp0FEY3lYjm6ni8kavyMKCOMmhLHFIY-c'; // the "Grandview Ward App" sheet in the bishopric Drive
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SHEET_ID); }
 function tz_() { return ss_().getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'America/Denver'; }
 function today_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'); }
 
