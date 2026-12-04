@@ -21,8 +21,11 @@
         { k: 'notes', label: 'Notes for the speaker (included in the email)', type: 'textarea', rows: 3, ph: 'e.g. Please use Elder ___\'s October 2026 talk' }
       ],
       onSave: function (o) {
-        App.save('talks', o).then(function (s) {
-          if (!t.id && s.email) send(s, 'invite'); else App.toast('Saved');
+        App.checkSpeaker(d, o).then(function (ok) {
+          if (!ok) return;
+          App.save('talks', o).then(function (s) {
+            if (!t.id && s.email) send(s, 'invite'); else App.toast('Saved');
+          });
         });
       },
       onDelete: function () { App.remove('talks', t.id); }
@@ -83,6 +86,48 @@
       });
   }
 
+  /* Who has spoken, year by year, plus everyone who spoke in the last N months (don't ask them yet). */
+  function history(d, out) {
+    var months = +((d.settings || {}).spokeMonths || 8), today = App.today();
+    var past = (d.talks || []).filter(function (t) { return t.speaker && t.date && t.date <= today; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var cutoff = App.parse(today); cutoff.setDate(cutoff.getDate() - Math.round(months * 30.44)); cutoff = App.iso(cutoff);
+    var seen = {}, recent = past.filter(function (t) { var k = App.talkName(t.speaker); if (t.date < cutoff || seen[k]) return false; seen[k] = 1; return true; });
+    out.push(h('div', { class: 'card' }, h('h3', null, 'Spoke in the last ' + months + ' months (' + recent.length + ')'),
+      recent.length ? h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' }, recent.map(function (t) { return h('span', { class: 'pill warn', title: t.topic || '' }, t.speaker + ' \u00b7 ' + App.fmt(t.date)); }))
+        : h('div', { class: 'muted' }, 'No one yet.'),
+      h('div', { class: 'muted', style: 'font-size:.82rem' }, 'When you add a speaker who spoke within ' + months + ' months, the app warns you first.')));
+    var years = {};
+    past.forEach(function (t) { (years[t.date.slice(0, 4)] = years[t.date.slice(0, 4)] || []).push(t); });
+    Object.keys(years).sort().reverse().forEach(function (y) {
+      var count = {}; years[y].forEach(function (t) { var k = App.talkName(t.speaker); count[k] = (count[k] || 0) + 1; });
+      out.push(h('div', { class: 'grp' }, y + ' \u00b7 ' + years[y].length + ' talks'));
+      out.push(h('div', { class: 'rows' }, years[y].map(function (t) {
+        var c = count[App.talkName(t.speaker)];
+        return h('div', { class: 'row', onclick: function () { edit(t, d); } },
+          h('div', { style: 'width:72px;flex:none;font-weight:600;font-size:.88rem' }, App.fmt(t.date).replace(/^\w+, /, '')),
+          h('div', { class: 'rt' }, h('b', null, t.speaker), h('small', null, t.topic || 'No topic')),
+          c > 1 ? h('span', { class: 'pill' }, c + '\u00d7 in ' + y) : null);
+      })));
+    });
+    if (!past.length) out.push(h('p', { class: 'empty' }, 'No past talks yet. They fill in automatically each Sunday, or tap \u201cPaste past speakers\u201d to add earlier ones.'));
+  }
+
+  function pastBulk() {
+    var ta = h('textarea', { class: 'in', rows: 10, placeholder: '2026-10-25 | Brother John Smith | Faith\n2026-11-01 | Sister Amy Lee' });
+    App.sheet('Paste past speakers', h('div', { class: 'field' },
+      h('label', null, 'One talk per line: date | name | topic (topic optional)'), ta,
+      h('div', { class: 'hint' }, 'Copying three columns straight from a spreadsheet works too. Dates as YYYY-MM-DD.')),
+      function (close) {
+        return [h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: function (e) {
+          var text = ta.value.replace(/\t/g, ' | ');
+          if (!text.trim()) return;
+          e.target.disabled = true; e.target.textContent = 'Adding\u2026';
+          App.call('importTalks', text).then(function (added) { close(); App.toast(added.length + ' past talks added'); App.load(); })
+            .catch(function (err) { e.target.disabled = false; e.target.textContent = 'Add'; App.toast(err.message, true); });
+        } }, 'Add')];
+      });
+  }
+
   function status(t) {
     if (t.remindedAt) return h('span', { class: 'pill good' }, 'Reminded');
     if (t.sentAt) return h('span', { class: 'pill good' }, 'Invited');
@@ -92,8 +137,9 @@
   App.start('talks', function (d) {
     if (q && !opened) { opened = true; setTimeout(function () { edit({ date: q[1] }, d); }, 50); }
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
-    var out = [App.header('Talks', 'Topics & speaker invites'), h('div', { class: 'hd' }, h('div', { class: 'chips' }, tabBtn('assign', 'Speakers'), tabBtn('topics', 'Topic list')),
+    var out = [App.header('Talks', 'Topics & speaker invites'), h('div', { class: 'hd' }, h('div', { class: 'chips' }, tabBtn('assign', 'Speakers'), tabBtn('topics', 'Topic list'), tabBtn('history', 'Who has spoken')),
       tab === 'assign' ? h('button', { class: 'btn primary', onclick: function () { edit({ date: App.nextSunday() }, d); } }, '+ Speaker')
+        : tab === 'history' ? h('button', { class: 'btn', onclick: pastBulk }, 'Paste past speakers')
         : h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: bulk }, 'Paste list'), h('button', { class: 'btn primary', onclick: function () { editTopic(); } }, '+ Topic')))];
 
     if (tab === 'assign') {
@@ -116,6 +162,8 @@
       out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { showPast = !showPast; App.paint(); } }, showPast ? 'Show upcoming' : 'Show past talks'));
       var days = (d.settings || {}).reminderDays;
       out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, +days ? 'Speakers who got an invite get an automatic reminder ' + days + ' days before their talk.' : 'Automatic reminders are off (Settings).'));
+    } else if (tab === 'history') {
+      history(d, out);
     } else {
       var used = {}; (d.talks || []).forEach(function (t) { if (t.topic) used[t.topic.toLowerCase()] = t; });
       var topics = (d.topics || []).slice().sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : 1; });
