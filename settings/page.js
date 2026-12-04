@@ -82,6 +82,20 @@
             { k: 'speakerAlerts', label: 'Weekly email reminders', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
             { k: 'speakerAlertWeeks', label: 'Look ahead', type: 'select', options: [{ v: '2', t: '2 weeks' }, { v: '3', t: '3 weeks' }, { v: '4', t: '4 weeks' }, { v: '5', t: '5 weeks' }], hint: 'Goes to the person over that month (Conducting rotation), at the email in Bishopric & clerks.' }]);
         }),
+        section('Hymns from the music coordinator', s.hymnImport === 'off' ? 'Off' : 'On: emails from ' + (s.hymnEmail || '?') + ' fill in the hymns, organist and chorister', function () {
+          editSettings(s, 'Hymns from email', [
+            { k: 'hymnImport', label: 'Read her hymn emails', type: 'select', options: [{ v: 'on', t: 'On (checks every few hours)' }, { v: 'off', t: 'Off' }] },
+            { k: 'hymnEmail', label: 'Her email address', type: 'email', hint: 'Only emails from this address are read. Hymns typed by hand on an agenda are never replaced; a newer email from her updates what her earlier one filled in.' }]);
+        }),
+        section('Check for hymn emails now', 'Reads any new email from her right away', function () {
+          App.toast('Checking the bishopric email…');
+          App.call('importHymns').then(function (r) {
+            if (r.off) { App.toast('Reading hymn emails is turned off'); return; }
+            var days = (r.updated || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
+            App.toast(days.length ? 'Hymns filled in for ' + days.map(function (x) { return App.fmt(x); }).join(', ') : (r.read ? 'Read ' + r.read + ' email(s); nothing new to fill in' : 'No new hymn emails'));
+            App.load();
+          }).catch(function (e) { App.toast(e.message, true); });
+        }),
         section('Check speaker reminders now', 'See who would get one, and send if you want', function () {
           App.call('speakerAlerts', false).then(function (list) {
             var todo = list.filter(function (r) { return r.sundays.length; });
