@@ -9,6 +9,7 @@
     ['visits', 'Visits', 'Who to visit'],
     ['youngmen', 'Young Men', 'Tuesday activities'],
     ['activities', 'Activities', 'RS, EQ & ward'],
+    ['secretary', 'Exec. Secretary', 'Prayers & scheduling'],
     ['calendar', 'Calendar', 'Google Calendar'],
     ['agenda', 'Agenda', 'Meetings & to-dos'],
     ['handbook', 'Handbook', 'General Handbook'],
@@ -50,6 +51,11 @@
     var vs = (d.visits || []).filter(function (v) { var n = App.daysUntil(v.date); return n !== null && n >= 0 && n <= 7 && !/cancel|done/i.test(v.status || ''); });
     if (vs.length) att.push(['visits/', vs.length + ' visit' + (vs.length > 1 ? 's' : '') + ' planned this week', vs.slice(0, 3).map(function (v) { return v.family; }).join(', ')]);
     var s = d.settings || {};
+    if (!day.invocation || !day.benediction) att.push(['secretary/', 'Prayers needed for ' + App.fmt(sun), 'Executive Secretary']);
+    var ords = (d.ordinances || []).filter(function (o) { var n = App.daysUntil(o.date); return n !== null && n >= 0 && n <= 14 && !/done|cancel/i.test(o.status || ''); });
+    if (ords.length) att.push(['secretary/', ords.length + ' ordinance' + (ords.length > 1 ? 's' : '') + ' in the next 2 weeks', ords.slice(0, 3).map(function (o) { return o.person + ' (' + o.kind + ')'; }).join(', ')]);
+    var trn = (d.training || []).filter(function (t) { if (!t.completed) return true; var x = App.parse(t.completed); x.setFullYear(x.getFullYear() + 3); return App.daysUntil(App.iso(x)) < 0; });
+    if (trn.length) att.push(['secretary/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
     App.days(2, 2).forEach(function (t) {
       if (!(d.youngmen || []).some(function (y) { return y.date === t && !/cancel/i.test(y.status || ''); })) att.push(['youngmen/', 'No Young Men activity planned for ' + App.fmt(t), 'Young Men']);
     });
