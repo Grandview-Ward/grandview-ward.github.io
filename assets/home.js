@@ -24,7 +24,7 @@
     var card = h('a', { class: 'card hl', href: 'sacrament/?d=' + sun, style: 'text-decoration:none;color:inherit' },
       h('div', { class: 'hd' }, h('h3', null, 'This Sunday · ' + App.fmt(sun)), isFast ? h('span', { class: 'pill' }, 'Fast Sunday') : null),
       h('div', { class: 'kv' },
-        h('span', null, 'Conducting'), h('b', null, day.conducting || '—'),
+        h('span', null, 'Conducting'), h('b', null, App.conducting(d, sun) || '—'),
         h('span', null, 'Prayers'), h('b', null, [day.invocation, day.benediction].filter(Boolean).join(' · ') || '—'),
         h('span', null, 'Speakers'), h('b', null, talks.length ? talks.map(function (t) { return t.speaker; }).join(', ') : (isFast ? 'Testimonies' : 'None yet')),
         h('span', null, 'Business'), h('b', null, sustain.length ? sustain.length + ' release/sustaining' + (sustain.length > 1 ? 's' : '') : '—')));

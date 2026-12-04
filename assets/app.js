@@ -61,6 +61,16 @@
   function addMin(t, m) { var x = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!x) return t; var v = +x[1] * 60 + +x[2] + m; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); }
   /* First Sunday of the month is fast & testimony meeting, unless the program for that Sunday says otherwise. */
   function fastSunday(d, date) { var s = ((d && d.sundays) || []).filter(function (x) { return x.date === date; })[0]; if (s && s.fast === 'yes') return true; if (s && s.fast === 'no') return false; var t = parse(date); return !!t && t.getDay() === 0 && t.getDate() <= 7; }
+  /* Who conducts: the name typed on that Sunday's program, otherwise the monthly rotation in Settings. */
+  function conducting(d, date) {
+    var s = ((d && d.sundays) || []).filter(function (x) { return x.date === date; })[0];
+    if (s && s.conducting) return s.conducting;
+    var st = (d && d.settings) || {}, names = String(st.conductOrder || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var m0 = /^(\d{4})-(\d{2})/.exec(st.conductStart || ''), m1 = /^(\d{4})-(\d{2})/.exec(date || '');
+    if (!names.length || !m0 || !m1) return '';
+    var diff = (+m1[1] * 12 + +m1[2]) - (+m0[1] * 12 + +m0[2]);
+    return names[((diff % names.length) + names.length) % names.length];
+  }
   function sundays(n, from) { var out = [], d = parse(nextSunday(from)); for (var i = 0; i < n; i++) { out.push(iso(d)); d.setDate(d.getDate() + 7); } return out; }
   function fmtTime(t) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return t || '';
@@ -289,7 +299,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
