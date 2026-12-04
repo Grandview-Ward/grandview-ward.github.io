@@ -29,6 +29,10 @@ var TABLES = {
 /* Ward activities (Relief Society, Elders Quorum, etc.) go on their own Google Calendar, not the bishopric one.
    Auxiliary presidents sign in with ACTIVITY_PASSCODE and can only see and edit this list. */
 var ACT_CAL_NAME = 'Grandview Ward Activities';
+
+/* The ward logo (Idaho Falls temple) for the top of talk letters, as a small PNG. */
+var LOGO_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAIAAAACABAMAAAAxEHz4AAAAMFBMVEUubLQqarUubLRlk8jZ5fG2y+VGfb2Or9Y2crchbscAgP8AgL8vbLT+/v4AAAAubLSN7ZZkAAAAEHRSTlOkIWP///////8IAgT+/wDO8I3q4wAAAshJREFUeNrtms9rE0EUx7/7EiWpLU0tHhQPbWh7EArJwYugrv0LRP8Aq4J4EXMSPRmPgoeoJw9CPHoI5g8QDArijxQXeqsgOSlIk11NaCQ/PWTyY6l9szPjj4P7DpndvPc+897s29nNTKwahlI/7VYdyCWyePDo2M4aAZLbQbwF49zGLsCZx1CRlY44INGm1fyxFfUDkgUoytb8JKDxHMry3h4D2segIQ+Ko0FMF3QAWO6KCOp6/viYEoBT0JRNAajqAj4MAI0SY9PMMMppGyDgBOd/5AlHeAgQ4DEWU0CeUfcB4jPIAy0+B2IzkEoZhARnsA7s5/RvQHUuR+wA65x+KkUWG2L884Uca5CgnmTuSfH6Cs3yBlaC13u0yhv0Krz+FUl6iGUlEZKkh0xTEiFJKsWOSgzI4/VOl9fPWmVW3zmEZzYfAd9BGyjCBBAFbCNAF3CMAG+Be0aAItA2AixILSRqD+ibAFo5IJ43AFiA7DLwgJ4YB66PsnQ66Xv6EWQAoGmQgi3KWRvgiHLWBXRyABAvaQP2DZqzBpUolxAgB7huOAYh4G8AZC8gc/8oAn+/ljh1w8sYAv6Tu/Hq04B35pW7v47gcNBe7+/xkjUXOG43vIx/FOC6vo/Jz4lvw0EMASHg9wPCOdEPyAR1au4B+BIUcD3wz/8gKaTM/COjp/Ojm0qOt24MIxguSP5Q6/m2aL9Z0yXVMvQVY4MWDMdwtCCZVXMcZtynTXEUUwPcEe1Jq7JtlMKaZGlcKgmaMQM4xK/ey2QHBM8E0AfhtQngGggxg9spkgUhagCo27Bq+K5fCWsVEHDA1vVvFIEoEJnXBaS7gznxpS5gVUyqM+f1/Jed4az8TmsUGoXxvnPjqwbgUmli4zqpvu17vDr5YPl0WdV/pep/Mr1QJIy2zseb90utUvDxu7h78x7AUq0T6O8D6cWN8dlPLNmpjLaFL7YAAAAASUVORK5CYII=';
+function logoBlob_() { return Utilities.newBlob(Utilities.base64Decode(LOGO_PNG), 'image/png', 'logo.png'); }
 var ACT_ORGS = ['Relief Society', 'Elders Quorum', 'Ward', 'Primary', 'Young Women', 'Young Men', 'Sunday School', 'Other'];
 
 /* Lists whose items also go on the bishopric Google Calendar. */
@@ -45,26 +49,21 @@ var DEFAULT_SETTINGS = {
   letterBody:
     '# {ward} Talk Assignment\n' +
     'Dear {fullname},\n' +
-    'Thank you for accepting the invitation to speak in sacrament meeting in the {ward} on **{date} at {time}**. Please plan to be on the stand 5 to 10 minutes before the meeting begins.\n' +
-    '## Your assignment\n' +
+    'Thank you for accepting the invitation to speak in sacrament meeting on **{date} at {time}**. Please plan to be on the stand 5 to 10 minutes before the meeting begins.\n' +
     '**Your topic:** {topic}\n' +
     '**Length:** {length}\n' +
     '{notes}\n' +
-    '## Speakers that day\n' +
-    '{speakers}\n' +
     '> President Russell M. Nelson taught, "The joy we feel has little to do with the circumstances of our lives and everything to do with the focus of our lives. When the focus of our lives is on God\'s plan of salvation . . . and Jesus Christ and His gospel, we can feel joy regardless of what is happening, or not happening, in our lives."\n' +
     'Please joyfully focus on Jesus Christ and the hope and peace He offers through your assigned topic. Draw from the scriptures, the words of the prophets, Come, Follow Me, and your own experiences.\n' +
     '## Timing\n' +
     '* Youth speakers: about 5 minutes\n' +
-    '* Adult speakers: about 10 to 15 minutes\n' +
+    '* Adult speakers: about 13 minutes\n' +
     '* The last speaker should finish between {endFrom} and {endBy}, and **no later than {endBy}**. If we run over, a member of the bishopric may need to step up and let you know, so everyone can get to class on time.\n' +
     '## A few reminders\n' +
-    '* Please don\'t use visual aids or audiovisual materials.\n' +
-    '* Please don\'t ask the congregation to turn to scriptures with you.\n' +
-    '* Keep an eye on the time and be thoughtful of the other speakers, leaving them their share and ending on time.\n' +
-    '* Please stay with Church doctrine and help make the meeting a spiritual experience for everyone. Speak in a spirit of love after prayerful consideration of your topic, and avoid subjects that are speculative, controversial or out of harmony with Church doctrine.\n' +
-    'Need ideas? Visit churchofjesuschrist.org (Gospel Library, general conference talks and Come, Follow Me), or reach out to any of us or to members of the ward. We are always glad to help.\n' +
-    'We know that as you prayerfully prepare, the Lord will bless and guide you. We look forward to feeling the Spirit as you speak, and we are praying for you.\n' +
+    '* Please don\'t use visual aids or audiovisual materials, or ask the congregation to turn to scriptures with you.\n' +
+    '* Keep an eye on the time and be thoughtful of the other speakers.\n' +
+    '* Please stay with Church doctrine. Speak in a spirit of love after prayerful consideration of your topic, and avoid subjects that are speculative, controversial or out of harmony with Church doctrine.\n' +
+    'Need ideas? Visit churchofjesuschrist.org, or reach out to any of us or to members of the ward. We know that as you prayerfully prepare, the Lord will bless and guide you. We look forward to feeling the Spirit as you speak, and we are praying for you.\n' +
     '{ward} Bishopric',
   address: '',
   reminderDays: '5',
@@ -257,7 +256,7 @@ var API = {
     var m = buildTalkEmail_(t, which);
     if (!m.to) throw new Error('Add an email address for ' + (t.speaker || 'this speaker') + ' first.');
     var opts = { name: m.fromName };
-    if (m.html) { opts.htmlBody = m.html; opts.attachments = [letterPdf_(t, m.html)]; }
+    if (m.html) { opts.htmlBody = m.emailHtml; opts.inlineImages = { logo: logoBlob_() }; opts.attachments = [letterPdf_(t, m.html)]; }
     GmailApp.sendEmail(m.to, m.subject, m.body, opts);
     if (which === 'invite') t.sentAt = new Date().toISOString(); else t.remindedAt = new Date().toISOString();
     t.updated = new Date().toISOString(); t.by = who;
@@ -405,7 +404,7 @@ function talkVars_(t, s) {
     weekday: d ? Utilities.formatDate(d, tz_(), 'EEEE') : 'Sunday',
     topic: t.topic || 'any gospel topic you feel inspired to share',
     minutes: t.minutes || (youth ? '5' : '10'),
-    length: youth ? 'about 5 minutes (a short talk, or simply your testimony)' : 'about ' + (t.minutes || '10 to 15') + ' minutes',
+    length: youth ? 'about 5 minutes (a short talk, or simply your testimony)' : 'about ' + (t.minutes || '13') + ' minutes',
     notes: t.notes ? '**Notes:** ' + t.notes : '',
     ward: s.wardName, meetingTime: time, time: time, address: s.address,
     endFrom: clock_(time, 50), endBy: clock_(time, 55),
@@ -414,13 +413,13 @@ function talkVars_(t, s) {
 }
 
 /** Turns the letter template (# heading, ## subheading, * bullet, > quote, **bold**) into HTML and plain text. */
-function renderLetter_(tpl, v) {
+function renderLetter_(tpl, v, logoSrc) {
   var fill = function (line) { return line.replace(/\{(\w+)\}/g, function (m, k) { return k === 'speakers' ? m : (v[k] !== undefined ? String(v[k]) : m); }); };
   var html = [], text = [], list = false;
   var bold = function (x) { return esc_(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
   var plain = function (x) { return x.replace(/\*\*(.+?)\*\*/g, '$1'); };
   var close = function () { if (list) { html.push('</ul>'); list = false; } };
-  var bullet = function (x) { if (!list) { html.push('<ul style="margin:4px 0 10px;padding-left:22px">'); list = true; } html.push('<li style="margin:3px 0">' + bold(x) + '</li>'); text.push('  - ' + plain(x)); };
+  var bullet = function (x) { if (!list) { html.push('<ul style="margin:2px 0 8px;padding-left:24px">'); list = true; } html.push('<li style="margin:2px 0">' + bold(x) + '</li>'); text.push('  - ' + plain(x)); };
   String(tpl || '').split(/\r?\n/).forEach(function (raw) {
     if (raw.trim() === '{speakers}') {
       v.speakers.forEach(function (sp) { bullet('**' + sp.label + ':** ' + sp.name + ' (' + sp.topic + ')' + (sp.me ? '  (you)' : '')); });
@@ -429,22 +428,22 @@ function renderLetter_(tpl, v) {
     }
     var line = fill(raw).trim();
     if (!line) { close(); return; }
-    if (/^# /.test(line)) { close(); html.push('<h1 style="font-size:20px;margin:0 0 4px;color:#1f3d6b">' + bold(line.slice(2)) + '</h1><hr style="border:0;border-top:2px solid #2f6db5;margin:0 0 14px">'); text.push(plain(line.slice(2)).toUpperCase(), ''); }
-    else if (/^## /.test(line)) { close(); html.push('<h2 style="font-size:15px;margin:16px 0 6px;color:#2f6db5">' + bold(line.slice(3)) + '</h2>'); text.push('', plain(line.slice(3)).toUpperCase()); }
+    if (/^# /.test(line)) { close(); html.push((logoSrc ? '<div style="text-align:center;margin:0 0 6px"><img src="' + logoSrc + '" width="56" height="56" alt="" style="width:56px;height:56px"></div>' : '') + '<h1 style="font-size:19px;font-weight:bold;text-align:center;margin:0 0 4px">' + bold(line.slice(2)) + '</h1><hr style="border:0;border-top:1px solid #000;margin:0 0 12px">'); text.push(plain(line.slice(2)).toUpperCase(), ''); }
+    else if (/^## /.test(line)) { close(); html.push('<p style="margin:10px 0 2px"><b><u>' + bold(line.slice(3)) + '</u></b></p>'); text.push('', plain(line.slice(3)).toUpperCase()); }
     else if (/^\* /.test(line)) bullet(line.slice(2));
-    else if (/^> /.test(line)) { close(); html.push('<blockquote style="margin:14px 0;padding:8px 14px;border-left:3px solid #2f6db5;background:#f3f6fb;font-style:italic">' + bold(line.slice(2)) + '</blockquote>'); text.push('', plain(line.slice(2)), ''); }
-    else { close(); html.push('<p style="margin:0 0 10px">' + bold(line) + '</p>'); text.push(plain(line), ''); }
+    else if (/^> /.test(line)) { close(); html.push('<p style="margin:10px 28px;font-style:italic">' + bold(line.slice(2)) + '</p>'); text.push('', plain(line.slice(2)), ''); }
+    else { close(); html.push('<p style="margin:0 0 8px">' + bold(line) + '</p>'); text.push(plain(line), ''); }
   });
   close();
   return {
-    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222;max-width:640px">' + html.join('') + '</div>',
+    html: '<div style="font-family:Georgia,\'Times New Roman\',Times,serif;font-size:14px;line-height:1.4;color:#000;max-width:640px">' + html.join('') + '</div>',
     text: text.join('\n').replace(/\n{3,}/g, '\n\n').trim()
   };
 }
 
 /** The talk assignment letter as a PDF (made from the same HTML as the email). */
 function letterPdf_(t, html) {
-  var page = '<html><head><meta charset="utf-8"><style>@page{margin:0.7in}body{margin:0}</style></head><body>' + html + '</body></html>';
+  var page = '<html><head><meta charset="utf-8"><style>@page{margin:0.6in 0.75in}body{margin:0}</style></head><body>' + html + '</body></html>';
   var name = 'Talk assignment - ' + (t.speaker || 'speaker') + ' - ' + t.date + '.pdf';
   return Utilities.newBlob(page, 'text/html', 'letter.html').getAs('application/pdf').setName(name);
 }
@@ -462,10 +461,11 @@ function buildTalkEmail_(t, which) {
     out.body = fill(s.reminderBody);
     return out;
   }
-  var letter = renderLetter_(s.letterBody, v);
+  var letter = renderLetter_(s.letterBody, v, 'data:image/png;base64,' + LOGO_PNG);
   out.subject = fill(s.letterSubject);
   out.body = letter.text;
-  out.html = letter.html;
+  out.html = letter.html; // logo inline: for the app preview and the PDF
+  out.emailHtml = renderLetter_(s.letterBody, v, 'cid:logo').html; // Gmail shows the logo as an inline image
   return out;
 }
 
