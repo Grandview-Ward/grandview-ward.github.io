@@ -3,7 +3,7 @@
 (function () {
   var h = App.h;
   var from = App.today(), span = 42, events = null, loading = false, err = '';
-  var TOOL = { interviews: ['../interviews/', 'Appointment'], visits: ['../visits/', 'Visit'], youngmen: ['../youngmen/', 'Young Men'] };
+  var TOOL = { interviews: ['../interviews/', 'Appointment'], visits: ['../visits/', 'Visit'], youngmen: ['../youngmen/', 'Young Men'], activities: ['../activities/', 'Ward activity'] };
 
   function fetchEvents() {
     loading = true; err = ''; App.paint();
@@ -78,7 +78,7 @@
       })));
     });
     if (loading && events) out.push(h('p', { class: 'sync' }, 'Updating…'));
-    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'This is the live Google Calendar for ifgrandviewbishopric@gmail.com. Changes here show up in Google Calendar right away. Appointments, visits and Young Men activities open in their own tools.'));
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'This is the live Google Calendar for ifgrandviewbishopric@gmail.com. Changes here show up in Google Calendar right away. Appointments, visits, Young Men and ward activities (from the separate Ward Activities calendar) open in their own tools.'));
     out.push(h('a', { class: 'btn', style: 'justify-self:center', href: 'https://calendar.google.com/calendar/r?authuser=ifgrandviewbishopric@gmail.com', target: '_blank', rel: 'noopener' }, 'Open in Google Calendar'));
     return out;
   });
