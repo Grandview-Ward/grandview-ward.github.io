@@ -14,7 +14,7 @@
 
 var TABLES = {
   callings:   ['id', 'kind', 'person', 'calling', 'org', 'status', 'assigned', 'sustainDate', 'notes', 'updated', 'by'],
-  topics:     ['id', 'date', 'topic', 'notes', 'updated', 'by'],
+  topics:     ['id', 'date', 'topic', 'notes', 'updated', 'by', 'kind', 's1', 's2', 'both', 'refs', 'youthTopic', 'youthName'],
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
