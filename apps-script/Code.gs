@@ -18,7 +18,10 @@ var TABLES = {
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
-  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by'],
+  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought'],
+  members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
+  ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
+  training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
   visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
@@ -80,6 +83,8 @@ var DEFAULT_SETTINGS = {
   conductOrder: 'Bishop Belloli, Brother Epling, Brother Ireland',
   conductStart: '2026-12',
   spokeMonths: '8',
+  prayerMonths: '6',      // warn if someone prayed in sacrament meeting more recently than this
+  trainingEmail: 'on',    // 1st of the month: email the executive secretary who needs Protecting Children and Youth training
   speakerAlerts: 'on',
   speakerAlertWeeks: '3',
   inviteSubject: 'Sacrament meeting talk on {date}',
@@ -353,6 +358,22 @@ var API = {
   /** Makes the ward activities Google Calendar if it isn't there yet and returns its details. */
   activityCalendar: function (who) { actCal_(); return actCalInfo_(); },
 
+  /** Adds ward members to the prayer roster in bulk (one name per line; names already on it are skipped). */
+  importMembers: function (who, text) {
+    var have = {}; rows_('members').forEach(function (m) { have[talkName_(m.name)] = 1; });
+    var added = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var name = line.split(/\t|\|/)[0].trim();
+      if (!name || have[talkName_(name)]) return;
+      have[talkName_(name)] = 1;
+      added.push(API.save(who, 'members', { name: name }));
+    });
+    return added;
+  },
+
+  /** Who needs Protecting Children and Youth training (no date, or more than 3 years old, or due within 60 days). */
+  trainingDue: function (who) { return trainingDue_(); },
+
   testEmail: function (who) {
     var me = Session.getEffectiveUser().getEmail();
     GmailApp.sendEmail(me, 'Ward app test email', 'This is a test from the ' + getSettings_().wardName + ' bishopric app, sent by ' + who + '.');
@@ -483,6 +504,7 @@ function buildTalkEmail_(t, which) {
 /** Runs every morning (setup() adds the trigger): sends reminders to speakers whose talk is close. */
 function dailyReminders() {
   var s = getSettings_();
+  if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
   var days = Number(s.reminderDays || 0);
   if (!days) return;
   var now = parseDate_(today_());
@@ -499,6 +521,32 @@ function dailyReminders() {
       } catch (err) { console.error('Reminder failed for ' + t.speaker + ': ' + err); }
     }
   });
+}
+
+/* ------------------------------------------------------------------ Protecting Children and Youth training */
+
+/** Training is due within a month of the calling and every 3 years after that. */
+function trainingDue_() {
+  var today = parseDate_(today_());
+  return rows_('training').map(function (t) {
+    var done = parseDate_(t.completed);
+    if (!done) return { id: t.id, person: t.person, calling: t.calling, status: 'needed', due: '' };
+    var due = new Date(done.getFullYear() + 3, done.getMonth(), done.getDate());
+    var left = Math.round((due - today) / 864e5);
+    var iso = Utilities.formatDate(due, tz_(), 'yyyy-MM-dd');
+    return left < 0 ? { id: t.id, person: t.person, calling: t.calling, status: 'expired', due: iso }
+      : left <= 60 ? { id: t.id, person: t.person, calling: t.calling, status: 'soon', due: iso } : null;
+  }).filter(Boolean);
+}
+
+function sendTrainingEmail_(s) {
+  var list = trainingDue_(); if (!list.length) return null;
+  var to = rows_('people').filter(function (p) { return /executive secretary/i.test(p.role || '') && p.email; }).map(function (p) { return p.email; });
+  if (!to.length) return null;
+  var line = function (t) { return '- ' + t.person + (t.calling ? ' (' + t.calling + ')' : '') + ': ' + (t.status === 'needed' ? 'has not taken it yet' : t.status === 'expired' ? 'expired ' + t.due : 'due by ' + t.due); };
+  GmailApp.sendEmail(to.join(','), 'Protecting Children and Youth training: ' + list.length + ' to follow up', 'Hi,\n\nThese ward members need to take (or renew) the Protecting Children and Youth training:\n\n' + list.map(line).join('\n') +
+    '\n\nThe training is at churchofjesuschrist.org/callings/safety. Once someone finishes, add the date on the Executive Secretary page.\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
+  return to;
 }
 
 /* ------------------------------------------------------------------ calendar */
