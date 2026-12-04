@@ -15,7 +15,7 @@
 var TABLES = {
   callings:   ['id', 'kind', 'person', 'calling', 'org', 'status', 'assigned', 'sustainDate', 'notes', 'updated', 'by'],
   topics:     ['id', 'date', 'topic', 'notes', 'updated', 'by'],
-  talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by'],
+  talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by'],
@@ -39,6 +39,33 @@ var DEFAULT_SETTINGS = {
   wardName: 'Grandview Ward',
   stakeName: 'Idaho Falls West Stake',
   meetingTime: '9:00 AM',
+  meetingTimeNew: '12:00 PM',     // sacrament meeting time from meetingTimeFrom on (2027 schedule)
+  meetingTimeFrom: '2027-01-01',
+  letterSubject: 'Your talk assignment for {date}',
+  letterBody:
+    '# {ward} Talk Assignment\n' +
+    'Dear {fullname},\n' +
+    'Thank you for accepting the invitation to speak in sacrament meeting in the {ward} on **{date} at {time}**. Please plan to be on the stand 5 to 10 minutes before the meeting begins.\n' +
+    '## Your assignment\n' +
+    '**Your topic:** {topic}\n' +
+    '**Length:** {length}\n' +
+    '{notes}\n' +
+    '## Speakers that day\n' +
+    '{speakers}\n' +
+    '> President Russell M. Nelson taught, "The joy we feel has little to do with the circumstances of our lives and everything to do with the focus of our lives. When the focus of our lives is on God\'s plan of salvation . . . and Jesus Christ and His gospel, we can feel joy regardless of what is happening, or not happening, in our lives."\n' +
+    'Please joyfully focus on Jesus Christ and the hope and peace He offers through your assigned topic. Draw from the scriptures, the words of the prophets, Come, Follow Me, and your own experiences.\n' +
+    '## Timing\n' +
+    '* Youth speakers: about 5 minutes\n' +
+    '* Adult speakers: about 10 to 15 minutes\n' +
+    '* The last speaker should finish between {endFrom} and {endBy}, and **no later than {endBy}**. If we run over, a member of the bishopric may need to step up and let you know, so everyone can get to class on time.\n' +
+    '## A few reminders\n' +
+    '* Please don\'t use visual aids or audiovisual materials.\n' +
+    '* Please don\'t ask the congregation to turn to scriptures with you.\n' +
+    '* Keep an eye on the time and be thoughtful of the other speakers, leaving them their share and ending on time.\n' +
+    '* Please stay with Church doctrine and help make the meeting a spiritual experience for everyone. Speak in a spirit of love after prayerful consideration of your topic, and avoid subjects that are speculative, controversial or out of harmony with Church doctrine.\n' +
+    'Need ideas? Visit churchofjesuschrist.org (Gospel Library, general conference talks and Come, Follow Me), or reach out to any of us or to members of the ward. We are always glad to help.\n' +
+    'We know that as you prayerfully prepare, the Lord will bless and guide you. We look forward to feeling the Spirit as you speak, and we are praying for you.\n' +
+    '{ward} Bishopric',
   address: '',
   reminderDays: '5',
   calendar: 'on',
@@ -215,13 +242,23 @@ var API = {
     return buildTalkEmail_(t, which === 'reminder' ? 'reminder' : 'invite');
   },
 
+  /** The talk assignment letter as a PDF, for printing or handing to someone without email. */
+  talkLetter: function (who, id) {
+    var t = findTalk_(id);
+    var m = buildTalkEmail_(t, 'invite');
+    var pdf = letterPdf_(t, m.html);
+    return { filename: pdf.getName(), data: Utilities.base64Encode(pdf.getBytes()) };
+  },
+
   /** Sends a talk invite or reminder from the bishopric Gmail. */
   sendTalk: function (who, id, which) {
     which = which === 'reminder' ? 'reminder' : 'invite';
     var t = findTalk_(id);
     var m = buildTalkEmail_(t, which);
     if (!m.to) throw new Error('Add an email address for ' + (t.speaker || 'this speaker') + ' first.');
-    GmailApp.sendEmail(m.to, m.subject, m.body, { name: m.fromName });
+    var opts = { name: m.fromName };
+    if (m.html) { opts.htmlBody = m.html; opts.attachments = [letterPdf_(t, m.html)]; }
+    GmailApp.sendEmail(m.to, m.subject, m.body, opts);
     if (which === 'invite') t.sentAt = new Date().toISOString(); else t.remindedAt = new Date().toISOString();
     t.updated = new Date().toISOString(); t.by = who;
     upsert_('talks', t);
@@ -331,31 +368,105 @@ function findTalk_(id) {
   return t;
 }
 
-function buildTalkEmail_(t, which) {
-  var s = getSettings_();
+/** Sacrament meeting start time for a Sunday (the new time applies from meetingTimeFrom on). */
+function meetingTimeFor_(date, s) {
+  s = s || getSettings_();
+  return s.meetingTimeNew && s.meetingTimeFrom && String(date) >= s.meetingTimeFrom ? s.meetingTimeNew : s.meetingTime;
+}
+
+/** "12:00 PM" or "19:00" plus some minutes, as "12:55 PM". */
+function clock_(time, addMin) {
+  var m = /^(\d{1,2}):(\d{2})\s*(am|pm)?$/i.exec(String(time || '').trim());
+  if (!m) return '';
+  var h = Number(m[1]);
+  if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0);
+  var mins = h * 60 + Number(m[2]) + (addMin || 0);
+  h = Math.floor(mins / 60) % 24; var mm = mins % 60;
+  return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+
+function esc_(x) { return String(x === undefined || x === null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+function talkVars_(t, s) {
   var d = parseDate_(t.date);
-  var vars = {
+  var time = meetingTimeFor_(t.date, s);
+  var youth = t.youth === 'yes';
+  var others = rows_('talks').filter(function (x) { return x.date === t.date; })
+    .sort(function (a, b) { return (Number(a.order) || 9) - (Number(b.order) || 9); });
+  var adult = 0;
+  var speakers = others.map(function (x) {
+    var label = x.youth === 'yes' ? 'Youth speaker' : 'Speaker ' + (++adult);
+    return { label: label, name: x.speaker || '', topic: x.topic || 'Topic to come', me: x.id === t.id };
+  });
+  return {
     name: (t.speaker || '').split(/\s+/)[0] || 'friend',
     fullname: t.speaker || '',
     date: d ? Utilities.formatDate(d, tz_(), 'EEEE, MMMM d, yyyy') : t.date,
     weekday: d ? Utilities.formatDate(d, tz_(), 'EEEE') : 'Sunday',
     topic: t.topic || 'any gospel topic you feel inspired to share',
-    minutes: t.minutes || '10',
-    notes: t.notes ? 'Notes: ' + t.notes : '',
-    ward: s.wardName,
-    meetingTime: s.meetingTime,
-    address: s.address
+    minutes: t.minutes || (youth ? '5' : '10'),
+    length: youth ? 'about 5 minutes (a short talk, or simply your testimony)' : 'about ' + (t.minutes || '10 to 15') + ' minutes',
+    notes: t.notes ? '**Notes:** ' + t.notes : '',
+    ward: s.wardName, meetingTime: time, time: time, address: s.address,
+    endFrom: clock_(time, 50), endBy: clock_(time, 55),
+    speakers: speakers
   };
+}
+
+/** Turns the letter template (# heading, ## subheading, * bullet, > quote, **bold**) into HTML and plain text. */
+function renderLetter_(tpl, v) {
+  var fill = function (line) { return line.replace(/\{(\w+)\}/g, function (m, k) { return k === 'speakers' ? m : (v[k] !== undefined ? String(v[k]) : m); }); };
+  var html = [], text = [], list = false;
+  var bold = function (x) { return esc_(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); };
+  var plain = function (x) { return x.replace(/\*\*(.+?)\*\*/g, '$1'); };
+  var close = function () { if (list) { html.push('</ul>'); list = false; } };
+  var bullet = function (x) { if (!list) { html.push('<ul style="margin:4px 0 10px;padding-left:22px">'); list = true; } html.push('<li style="margin:3px 0">' + bold(x) + '</li>'); text.push('  - ' + plain(x)); };
+  String(tpl || '').split(/\r?\n/).forEach(function (raw) {
+    if (raw.trim() === '{speakers}') {
+      v.speakers.forEach(function (sp) { bullet('**' + sp.label + ':** ' + sp.name + ' (' + sp.topic + ')' + (sp.me ? '  (you)' : '')); });
+      if (!v.speakers.length) bullet('Speakers to be confirmed');
+      return;
+    }
+    var line = fill(raw).trim();
+    if (!line) { close(); return; }
+    if (/^# /.test(line)) { close(); html.push('<h1 style="font-size:20px;margin:0 0 4px;color:#1f3d6b">' + bold(line.slice(2)) + '</h1><hr style="border:0;border-top:2px solid #2f6db5;margin:0 0 14px">'); text.push(plain(line.slice(2)).toUpperCase(), ''); }
+    else if (/^## /.test(line)) { close(); html.push('<h2 style="font-size:15px;margin:16px 0 6px;color:#2f6db5">' + bold(line.slice(3)) + '</h2>'); text.push('', plain(line.slice(3)).toUpperCase()); }
+    else if (/^\* /.test(line)) bullet(line.slice(2));
+    else if (/^> /.test(line)) { close(); html.push('<blockquote style="margin:14px 0;padding:8px 14px;border-left:3px solid #2f6db5;background:#f3f6fb;font-style:italic">' + bold(line.slice(2)) + '</blockquote>'); text.push('', plain(line.slice(2)), ''); }
+    else { close(); html.push('<p style="margin:0 0 10px">' + bold(line) + '</p>'); text.push(plain(line), ''); }
+  });
+  close();
+  return {
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222;max-width:640px">' + html.join('') + '</div>',
+    text: text.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  };
+}
+
+/** The talk assignment letter as a PDF (made from the same HTML as the email). */
+function letterPdf_(t, html) {
+  var page = '<html><head><meta charset="utf-8"><style>@page{margin:0.7in}body{margin:0}</style></head><body>' + html + '</body></html>';
+  var name = 'Talk assignment - ' + (t.speaker || 'speaker') + ' - ' + t.date + '.pdf';
+  return Utilities.newBlob(page, 'text/html', 'letter.html').getAs('application/pdf').setName(name);
+}
+
+function buildTalkEmail_(t, which) {
+  var s = getSettings_();
+  var v = talkVars_(t, s);
   var fill = function (tpl) {
-    return String(tpl || '').replace(/\{(\w+)\}/g, function (m, k) { return vars[k] !== undefined ? vars[k] : m; })
+    return String(tpl || '').replace(/\{(\w+)\}/g, function (m, k) { return k !== 'speakers' && v[k] !== undefined ? v[k] : m; })
       .replace(/\n{3,}/g, '\n\n');
   };
-  return {
-    to: String(t.email || '').trim(),
-    subject: fill(which === 'reminder' ? s.reminderSubject : s.inviteSubject),
-    body: fill(which === 'reminder' ? s.reminderBody : s.inviteBody),
-    fromName: s.wardName + ' Bishopric'
-  };
+  var out = { to: String(t.email || '').trim(), fromName: s.wardName + ' Bishopric' };
+  if (which === 'reminder') {
+    out.subject = fill(s.reminderSubject);
+    out.body = fill(s.reminderBody);
+    return out;
+  }
+  var letter = renderLetter_(s.letterBody, v);
+  out.subject = fill(s.letterSubject);
+  out.body = letter.text;
+  out.html = letter.html;
+  return out;
 }
 
 /** Runs every morning (setup() adds the trigger): sends reminders to speakers whose talk is close. */
