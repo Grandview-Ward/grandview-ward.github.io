@@ -83,6 +83,7 @@ var DEFAULT_SETTINGS = {
   conductOrder: 'Bishop Belloli, Brother Epling, Brother Ireland',
   conductStart: '2026-12',
   spokeMonths: '8',
+  councilWeeks: '1,3',    // ward council meets on these Sundays of the month
   prayerMonths: '6',      // warn if someone prayed in sacrament meeting more recently than this
   trainingEmail: 'on',    // 1st of the month: email the executive secretary who needs Protecting Children and Youth training
   speakerAlerts: 'on',
