@@ -20,8 +20,14 @@ var TABLES = {
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
-  people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by']
+  people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
+  visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
+  youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by']
 };
+
+/* Lists whose items also go on the bishopric Google Calendar. */
+var CAL_KINDS = { interviews: 1, visits: 1, youngmen: 1 };
+var ZONE = 'America/Denver'; // Idaho Falls (Mountain time)
 
 var DEFAULT_SETTINGS = {
   wardName: 'Grandview Ward',
@@ -30,6 +36,15 @@ var DEFAULT_SETTINGS = {
   address: '',
   reminderDays: '5',
   calendar: 'on',
+  ymTime: '19:00',
+  ymLength: '60',
+  ymLocation: 'Church building',
+  apptDay: '2',
+  apptStart: '19:30',
+  apptEnd: '21:00',
+  apptLength: '15',
+  visitDay: '4',
+  visitTime: '19:00',
   inviteSubject: 'Sacrament meeting talk on {date}',
   inviteBody:
     'Dear {name},\n\n' +
@@ -114,7 +129,7 @@ var API = {
     obj.by = who;
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      if (kind === 'interviews') obj = syncCalendar_(obj);
+      if (CAL_KINDS[kind]) obj = syncCalendar_(kind, obj);
       if (kind === 'sundays') obj.id = obj.date;
       if (!obj.id) obj.id = Utilities.getUuid().slice(0, 8);
       upsert_(kind, obj);
@@ -126,8 +141,8 @@ var API = {
     if (!TABLES[kind]) throw new Error('Unknown list: ' + kind);
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      if (kind === 'interviews') {
-        var it = rows_('interviews').filter(function (r) { return r.id === id; })[0];
+      if (CAL_KINDS[kind]) {
+        var it = rows_(kind).filter(function (r) { return r.id === id; })[0];
         if (it && it.eventId) deleteEvent_(it.eventId);
       }
       if (kind === 'meetings') { // its action items stay, unlinked
@@ -180,6 +195,57 @@ var API = {
     t.updated = new Date().toISOString(); t.by = who;
     upsert_('talks', t);
     return t;
+  },
+
+  /** Events on the bishopric Google Calendar from a date, for a number of days. */
+  calList: function (who, from, days) {
+    var start = when_(from || today_(), '00:00') || new Date();
+    var end = new Date(start.getTime() + Math.min(Number(days) || 42, 120) * 864e5);
+    var linked = {};
+    Object.keys(CAL_KINDS).forEach(function (k) { rows_(k).forEach(function (r) { if (r.eventId) linked[r.eventId] = k; }); });
+    return CalendarApp.getDefaultCalendar().getEvents(start, end).map(function (ev) {
+      var id = ev.getId(), all = ev.isAllDayEvent();
+      var s = all ? ev.getAllDayStartDate() : ev.getStartTime(), e = all ? ev.getAllDayEndDate() : ev.getEndTime();
+      return {
+        id: id, title: ev.getTitle(), location: ev.getLocation(), description: ev.getDescription(),
+        allDay: all, recurring: ev.isRecurringEvent(), app: linked[id] || '',
+        date: Utilities.formatDate(s, ZONE, 'yyyy-MM-dd'), time: all ? '' : Utilities.formatDate(s, ZONE, 'HH:mm'),
+        endDate: Utilities.formatDate(all ? new Date(e.getTime() - 864e5) : e, ZONE, 'yyyy-MM-dd'), endTime: all ? '' : Utilities.formatDate(e, ZONE, 'HH:mm')
+      };
+    });
+  },
+
+  /** Adds or changes an event on the bishopric Google Calendar. */
+  calSave: function (who, o) {
+    o = o || {};
+    if (!o.title) throw new Error('Give the event a title.');
+    var cal = CalendarApp.getDefaultCalendar();
+    var ev = o.id ? cal.getEventById(o.id) : null;
+    if (o.id && !ev) throw new Error('That event was not found. It may have been deleted in Google Calendar.');
+    if (ev && ev.isRecurringEvent()) throw new Error('This is a repeating event. Change it in Google Calendar.');
+    var opts = { location: o.location || '', description: o.description || '' };
+    if (o.allDay === 'yes' || !o.time) {
+      var d = when_(o.date, '00:00'); if (!d) throw new Error('Pick a date.');
+      var last = when_(o.endDate || o.date, '00:00') || d;
+      var days = Math.max(1, Math.round((last - d) / 864e5) + 1);
+      if (ev) { ev.setAllDayDates(d, new Date(d.getTime() + days * 864e5)); }
+      else ev = days > 1 ? cal.createAllDayEvent(o.title, d, new Date(d.getTime() + days * 864e5), opts) : cal.createAllDayEvent(o.title, d, opts);
+    } else {
+      var st = when_(o.date, o.time); if (!st) throw new Error('Pick a date and time.');
+      var en = when_(o.endDate || o.date, o.endTime || '') || new Date(st.getTime() + 60 * 60000);
+      if (en <= st) en = new Date(st.getTime() + 60 * 60000);
+      if (ev) ev.setTime(st, en); else ev = cal.createEvent(o.title, st, en, opts);
+    }
+    ev.setTitle(o.title); ev.setLocation(opts.location); ev.setDescription(opts.description);
+    return API.calList(who, o.date, 1).filter(function (x) { return x.id === ev.getId(); })[0] || { id: ev.getId() };
+  },
+
+  calDelete: function (who, id) {
+    var ev = CalendarApp.getDefaultCalendar().getEventById(id);
+    if (!ev) return id;
+    if (ev.isRecurringEvent()) throw new Error('This is a repeating event. Delete it in Google Calendar.');
+    ev.deleteEvent();
+    return id;
   },
 
   testEmail: function (who) {
@@ -247,24 +313,30 @@ function dailyReminders() {
 
 /* ------------------------------------------------------------------ calendar */
 
-function syncCalendar_(it) {
+function calTitle_(kind, it) {
+  if (kind === 'visits') return 'Visit: ' + (it.family || '') + (it.visitors ? ' (' + it.visitors + ')' : '');
+  if (kind === 'youngmen') return 'Young Men: ' + (it.activity || 'Activity') + (it.leader ? ' (' + it.leader + ')' : '');
+  return (it.type ? it.type + ': ' : 'Interview: ') + (it.person || '') + (it.interviewer ? ' (' + it.interviewer + ')' : '');
+}
+
+function syncCalendar_(kind, it) {
   if (getSettings_().calendar === 'off') return it;
-  var old = it.id ? rows_('interviews').filter(function (r) { return r.id === it.id; })[0] : null;
+  var old = it.id ? rows_(kind).filter(function (r) { return r.id === it.id; })[0] : null;
   it.eventId = (old && old.eventId) || it.eventId || '';
-  var canceled = /cancel/i.test(it.status || '');
+  var off = /cancel/i.test(it.status || '');
   var start = when_(it.date, it.time);
-  if (canceled || !start) {
+  if (off || !start) {
     if (it.eventId) { deleteEvent_(it.eventId); it.eventId = ''; }
     return it;
   }
-  var end = new Date(start.getTime() + (Number(it.length) || 15) * 60000);
-  var title = (it.type ? it.type + ': ' : 'Interview: ') + (it.person || '') + (it.interviewer ? ' (' + it.interviewer + ')' : '');
-  var opts = { location: it.location || '', description: 'Scheduled in the ward bishopric app.' };
+  var end = new Date(start.getTime() + (Number(it.length) || (kind === 'interviews' ? 15 : 60)) * 60000);
+  var desc = kind === 'youngmen' ? [it.leader && 'In charge: ' + it.leader, it.notes].filter(Boolean).join('\n') : '';
+  var opts = { location: it.location || '', description: (desc ? desc + '\n\n' : '') + 'Planned in the ward bishopric app.' };
   try {
     var cal = CalendarApp.getDefaultCalendar();
     var ev = it.eventId ? cal.getEventById(it.eventId) : null;
-    if (ev) { ev.setTitle(title); ev.setTime(start, end); ev.setLocation(opts.location); }
-    else { ev = cal.createEvent(title, start, end, opts); it.eventId = ev.getId(); }
+    if (ev) { ev.setTitle(calTitle_(kind, it)); ev.setTime(start, end); ev.setLocation(opts.location); ev.setDescription(opts.description); }
+    else { ev = cal.createEvent(calTitle_(kind, it), start, end, opts); it.eventId = ev.getId(); }
   } catch (err) { console.error('Calendar: ' + err); }
   return it;
 }
@@ -278,7 +350,7 @@ function deleteEvent_(eventId) {
 
 var SHEET_ID = '1xIW1sfUvPhbp0FEY3lYjm6ni8kavyMKCOMmhLHFIY-c'; // the "Grandview Ward App" sheet in the bishopric Drive
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SHEET_ID); }
-function tz_() { return ss_().getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'America/Denver'; }
+function tz_() { return ZONE; }
 function today_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'); }
 
 function sheet_(name, headers) {
@@ -351,14 +423,14 @@ function parseDate_(s) {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
 }
 
+/** A date (yyyy-mm-dd) plus a time ("19:00" or "7:00 PM") as a moment in Idaho Falls time. */
 function when_(date, time) {
-  var d = parseDate_(date); if (!d) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return null;
   var m = /^(\d{1,2}):(\d{2})\s*(am|pm)?$/i.exec(String(time || '').trim());
   if (!m) return null;
-  var h = Number(m[1]) % 12 + (m[3] && /pm/i.test(m[3]) ? 12 : 0);
-  if (!m[3]) h = Number(m[1]); // 24-hour time from the app's time picker
-  d.setHours(h, Number(m[2]), 0, 0);
-  return d;
+  var h = Number(m[1]);
+  if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0);
+  return Utilities.parseDate(date + ' ' + (h < 10 ? '0' : '') + h + ':' + m[2], ZONE, 'yyyy-MM-dd HH:mm');
 }
 
 /* ------------------------------------------------------------------ one-time setup */
