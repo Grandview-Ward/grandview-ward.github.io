@@ -545,7 +545,8 @@ function writeAgendaDoc_(date) {
     return p;
   };
   body.clear();
-  var h = body.getParagraphs()[0].setText((a.s.wardName || 'Grandview Ward') + ' Sacrament Meeting – Agenda');
+  var h = body.getParagraphs()[0];
+  h.setText((a.s.wardName || 'Grandview Ward') + ' Sacrament Meeting – Agenda');
   h.setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(14);
   P('', 'Conducting: ' + v(a.conducting) + ' | Presiding: ' + v(a.presiding) + ' | Date: ' + name + (a.fast ? ' | Fast & Testimony Meeting' : ''), { center: true });
   P('', '1. Greeting and Welcome (new members and visitors)');
