@@ -21,6 +21,9 @@
   };
   function svg(name) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[name] || '') + '</svg>'; }
 
+  /* Ward logo: a simple drawing of the Idaho Falls temple (white on the ward blue). */
+  var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2f6db5"/><g fill="#fff"><circle cx="32" cy="7.5" r="1.6"/><path d="M32 9.5l3.2 12h-6.4z"/><rect x="28.5" y="21" width="7" height="10"/><rect x="21" y="30" width="22" height="7"/><rect x="11" y="36" width="42" height="14" rx="1"/><rect x="8" y="51" width="48" height="3" rx="1.5"/></g><g fill="#2f6db5"><rect x="15" y="40" width="2" height="7"/><rect x="20" y="40" width="2" height="7"/><rect x="25" y="40" width="2" height="7"/><rect x="31" y="40" width="2" height="7"/><rect x="37" y="40" width="2" height="7"/><rect x="42" y="40" width="2" height="7"/><rect x="47" y="40" width="2" height="7"/><rect x="31" y="24" width="2" height="5"/></g></svg>';
+
   /* tiny element builder: h('div', {class:'x', onclick:fn}, 'text', child, [children]) */
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -253,7 +256,7 @@
   function header(title, sub, opts) {
     opts = opts || {};
     return h('header', { class: 'top' },
-      h('a', { class: 'logo', href: BASE, 'aria-label': 'Home' }, 'GW'),
+      h('a', { class: 'logo', href: BASE, 'aria-label': 'Home', html: LOGO }),
       h('div', null, opts.back !== false && title ? h('a', { class: 'back', href: BASE }, '‹ Home') : null, h('h1', null, title || (W.name || 'Ward')), h('div', { class: 'sub' }, sub || (W.stake || ''))),
       h('a', { class: 'gear', href: BASE + 'settings/', 'aria-label': 'Settings', html: svg('settings') }));
   }
