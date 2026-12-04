@@ -17,6 +17,13 @@
     });
     return log;
   }
+  /* Ward council meets on the 1st and 3rd Sundays (Settings). */
+  function councilSundays(d, n) {
+    var weeks = String((d.settings || {}).councilWeeks || '1,3').split(/[^0-9]+/).filter(Boolean).map(Number);
+    return App.sundays(n * 3).filter(function (x) { return weeks.indexOf(Math.ceil(App.parse(x).getDate() / 7)) >= 0; }).slice(0, n);
+  }
+  function councilOn(d, date) { return (d.meetings || []).filter(function (m) { return m.type === 'Ward Council' && m.date === date; })[0]; }
+
   function monthsAgo(date) { var n = App.daysUntil(date); return n === null ? null : Math.floor(-n / 30.44); }
 
   /* ---------- prayers ---------- */
@@ -106,32 +113,37 @@
   }
 
   /* ---------- ward council ---------- */
-  function wardCouncil(d, out) {
+  function planCouncil(d, m, date) {
     var s = d.settings || {};
-    var upcoming = (d.meetings || []).filter(function (m) { return m.type === 'Ward Council' && App.daysUntil(m.date) >= 0; }).sort(App.by('date'));
-    var next = upcoming[0];
-    function plan(m) {
-      var isNew = !m || !m.id;
-      m = m || { type: 'Ward Council', date: App.nextSunday() };
-      App.form({
-        title: isNew ? 'Plan ward council' : 'Ward council · ' + App.fmt(m.date),
-        value: m,
-        fields: [
-          { k: 'date', label: 'Date', type: 'date', required: true, half: true },
-          { k: 'prayer', label: 'Opening prayer', half: true },
-          { k: 'thought', label: 'Spiritual thought (who, and the topic if known)' },
-          { k: 'items', label: 'Agenda (one item per line)', type: 'textarea', rows: 10, def: isNew ? (s.agendaWardCouncil || '') : '' },
-          { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }
-        ],
-        onSave: function (o) { o.type = 'Ward Council'; App.save('meetings', o).then(function () { App.toast('Ward council agenda saved'); }); },
-        onDelete: isNew ? null : function () { App.remove('meetings', m.id); }
-      });
-    }
-    out.push(h('div', { class: 'hd' }, h('h2', null, 'Ward council'), h('button', { class: 'btn sm primary', onclick: function () { plan(); } }, '+ Plan')));
-    out.push(next ? h('button', { class: 'row card', style: 'text-align:left', onclick: function () { plan(next); } },
-      h('div', { class: 'rt' }, h('b', null, App.fmt(next.date)),
-        h('small', null, 'Prayer: ', next.prayer || h('span', { class: 'pill warn' }, 'needed'), ' · Spiritual thought: ', next.thought || h('span', { class: 'pill warn' }, 'needed')),
-        h('small', null, (next.items || '').split('\n').filter(Boolean).length + ' agenda items · tap to edit'))) : h('p', { class: 'empty' }, 'No ward council planned yet. Tap + Plan.'));
+    var isNew = !m || !m.id;
+    m = m || { type: 'Ward Council', date: date || councilSundays(d, 1)[0] };
+    App.form({
+      title: (isNew ? 'Plan ward council' : 'Ward council') + ' \u00b7 ' + App.fmt(m.date),
+      value: m,
+      fields: [
+        { k: 'date', label: 'Date', type: 'date', required: true, half: true },
+        { k: 'prayer', label: 'Opening prayer', half: true },
+        { k: 'thought', label: 'Spiritual thought (who, and the topic if known)' },
+        { k: 'items', label: 'Agenda (one item per line)', type: 'textarea', rows: 10, def: isNew ? (s.agendaWardCouncil || '') : '' },
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }
+      ],
+      onSave: function (o) { o.type = 'Ward Council'; App.save('meetings', o).then(function () { App.toast('Ward council agenda saved'); }); },
+      onDelete: isNew ? null : function () { App.remove('meetings', m.id); }
+    });
+  }
+
+  function wardCouncil(d, out) {
+    var dates = councilSundays(d, 4);
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Ward council \u00b7 1st and 3rd Sundays')));
+    out.push(h('div', { class: 'rows' }, dates.map(function (date) {
+      var m = councilOn(d, date);
+      var ready = m && m.prayer && m.thought;
+      return h('button', { class: 'row', onclick: function () { planCouncil(d, m, date); } },
+        h('div', { style: 'width:86px;flex:none;font-weight:700' }, App.fmt(date).replace(/^\w+, /, '')),
+        h('div', { class: 'rt' }, m ? [h('small', null, 'Prayer: ', h('b', null, m.prayer || '\u2014')), h('small', null, 'Spiritual thought: ', h('b', null, m.thought || '\u2014')),
+          h('small', null, (m.items || '').split('\n').filter(Boolean).length + ' agenda items')] : h('small', null, 'Not planned yet')),
+        ready ? h('span', { class: 'pill good' }, 'Ready') : h('span', { class: 'pill warn' }, m ? 'Needs prayer / thought' : 'Plan'));
+    })));
   }
 
   /* ---------- ordinances ---------- */
@@ -249,12 +261,14 @@
   function week(d, out) {
     var sun = App.nextSunday();
     var day = (d.sundays || []).filter(function (s) { return s.date === sun; })[0] || {};
-    var wc = (d.meetings || []).filter(function (m) { return m.type === 'Ward Council' && App.daysUntil(m.date) >= 0; }).sort(App.by('date'))[0];
+    var wcDate = councilSundays(d, 1)[0], wc = councilOn(d, wcDate), wcThisWeek = wcDate === sun;
     var sa = (d.callings || []).filter(function (c) { return c.kind !== 'Release' && c.status === 'Sustained'; }).length;
     var tr = (d.training || []).filter(function (t) { return trainingStatus(t).k !== 'ok'; }).length;
     var todo = [
       [!day.invocation || !day.benediction, 'Prayers for ' + App.fmt(sun), (day.invocation || 'Invocation needed') + ' · ' + (day.benediction || 'Benediction needed'), 'prayers'],
-      [!wc || !wc.thought || !wc.prayer, 'Ward council', wc ? App.fmt(wc.date) + ': ' + (wc.thought ? 'thought set' : 'spiritual thought needed') + ', ' + (wc.prayer ? 'prayer set' : 'prayer needed') : 'Not planned yet', 'council'],
+      [wcThisWeek && (!wc || !wc.thought || !wc.prayer), 'Ward council' + (wcThisWeek ? ' this Sunday' : ''),
+        !wcThisWeek ? 'No ward council this Sunday. Next one is ' + App.fmt(wcDate) + (wc && wc.thought && wc.prayer ? ' (ready)' : '')
+          : wc ? (wc.thought ? 'Thought set' : 'Spiritual thought needed') + ', ' + (wc.prayer ? 'prayer set' : 'prayer needed') : 'Not planned yet', 'council'],
       [sa > 0, 'Set-apart appointments', sa + ' sustained and waiting to be set apart', 'callings'],
       [tr > 0, 'Protecting Children and Youth', tr + ' to follow up', 'training']
     ];
