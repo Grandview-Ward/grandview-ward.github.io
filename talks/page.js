@@ -4,19 +4,73 @@
   var q = /[?&]d=(\d{4}-\d{2}-\d{2})/.exec(location.search);
   var tab = 'assign', showPast = false, opened = false;
 
-  function topicFor(d, date) { var t = (d.topics || []).filter(function (x) { return x.date === date; })[0]; return t ? t.topic : ''; }
+  function topicFor(d, date) { var t = schedFor(d, date); return t ? t.topic : ''; }
+  function schedFor(d, date) { return date ? (d.topics || []).filter(function (x) { return x.date === date; })[0] : null; }
+  function trim(x) { return String(x || '').replace(/\s*\.\s*$/, ''); }
+
+  /* What the topic schedule says this speaker should talk on: 's1', 's2', 'youth' or the Sunday's theme. */
+  function suggestion(sc, part) {
+    if (!sc) return null;
+    if (part === 'youth') return sc.youthTopic ? { topic: trim(sc.youthTopic), notes: '', name: sc.youthName || '' } : null;
+    var line = part === 's1' ? sc.s1 : part === 's2' ? sc.s2 : '';
+    var extra = [sc.refs && 'Scriptures to consider: ' + trim(sc.refs) + '.', sc.both && 'Shared theme for both speakers: ' + trim(sc.both) + '.'].filter(Boolean).join(' ');
+    return { topic: line ? trim(sc.topic) + ': ' + trim(line) : sc.topic, notes: extra };
+  }
+
+  /* Fills in the topic (and notes, and the youth's name) from the schedule as the Sunday, order or youth box changes.
+     Anything the user typed by hand is left alone. */
+  function wireSchedule(d, t, box) {
+    var $ = function (k) { return document.getElementById('f_' + k); };
+    var topic = $('topic'), notes = $('notes'), date = $('date'), youth = $('youth'), speaker = $('speaker'), minutes = $('minutes');
+    if (!topic || !date) return;
+    var autoTopic = t.id ? null : topic.value, autoNotes = t.id ? null : notes.value, forced = null;
+    topic.addEventListener('input', function () { autoTopic = null; });
+    notes.addEventListener('input', function () { autoNotes = null; });
+    function part() {
+      if (forced) return forced;
+      if (youth && youth.checked) return 'youth';
+      var adults = (d.talks || []).filter(function (x) { return x.date === date.value && x.id !== t.id && x.youth !== 'yes'; }).length;
+      return adults === 0 ? 's1' : adults === 1 ? 's2' : 'theme';
+    }
+    function run(user) {
+      var sc = schedFor(d, date.value), p = part(), sug = suggestion(sc, p);
+      box.innerHTML = '';
+      if (!sc) { box.appendChild(h('div', { class: 'hint' }, date.value ? 'No topic on the schedule for this Sunday.' : '')); return; }
+      if (!sc.s1 && !sc.youthTopic) { box.appendChild(h('div', { class: 'hint' }, 'Schedule: ' + (sc.kind || sc.topic) + (sc.kind && sc.topic && sc.topic !== sc.kind ? ' · ' + sc.topic : ''))); }
+      else {
+        var pick = function (k, label) { return (k === 'youth' ? sc.youthTopic : sc[k]) ? h('button', { type: 'button', class: 'btn sm' + (p === k ? ' primary' : ''), onclick: function () { forced = k; if (youth) youth.checked = k === 'youth'; autoTopic = topic.value; autoNotes = notes.value; run(true); } }, label) : null; };
+        box.appendChild(h('div', { class: 'hint', style: 'display:grid;gap:6px' },
+          h('div', null, 'Schedule for this Sunday: ', h('b', null, sc.topic), sc.kind ? ' (' + sc.kind + ')' : ''),
+          h('div', { class: 'chips' }, pick('s1', 'Speaker 1'), pick('s2', 'Speaker 2'), pick('youth', 'Youth'))));
+      }
+      if (!sug) return;
+      if (autoTopic !== null && (user || !t.id)) { topic.value = sug.topic; autoTopic = sug.topic; }
+      if (autoNotes !== null && (user || !t.id)) { notes.value = sug.notes; autoNotes = sug.notes; }
+      if (p === 'youth' && speaker && !speaker.value && sug.name) speaker.value = sug.name;
+      if (p === 'youth' && minutes && (!minutes.value || +minutes.value > 5)) minutes.value = '5';
+      if (p !== 'youth' && minutes && minutes.value === '5' && !t.id) minutes.value = '13';
+    }
+    date.addEventListener('change', function () {
+      forced = null;
+      var order = $('order'); if (order && !t.id) order.value = String(Math.min(5, (d.talks || []).filter(function (x) { return x.date === date.value; }).length + 1));
+      run(true);
+    });
+    if (youth) youth.addEventListener('change', function () { forced = null; run(true); });
+    run(!t.id);
+  }
 
   function edit(t, d) {
     t = t || {};
-    if (!t.id && t.date && !t.topic) t.topic = topicFor(d, t.date);
+    var box = h('div');
     App.form({
+      extra: box,
       title: t.id ? 'Talk assignment' : 'Add speaker', value: Object.assign({ minutes: '13' }, t),
       fields: [
         { k: 'date', label: 'Sunday', type: 'date', required: true, half: true },
         { k: 'order', label: 'Order', type: 'select', options: ['1', '2', '3', '4', '5'], def: String(((d.talks || []).filter(function (x) { return x.date === t.date; }).length || 0) + 1), half: true },
         { k: 'speaker', label: 'Speaker', required: true, ph: 'Full name' },
         { k: 'email', label: 'Email', type: 'email', ph: 'name@example.com', inputmode: 'email' },
-        { k: 'topic', label: 'Topic', list: function () { return (d.topics || []).map(function (x) { return x.topic; }); }, hint: 'Pick from your topic list or type one.' },
+        { k: 'topic', label: 'Topic', type: 'textarea', rows: 3, hint: 'Filled in from the topic schedule for that Sunday. Change it as needed.' },
         { k: 'minutes', label: 'Minutes', type: 'number', inputmode: 'numeric', half: true },
         { k: 'youth', label: 'Youth speaker (about 5 minutes, a short talk or testimony)', type: 'checkbox' },
         { k: 'notes', label: 'Notes for the speaker (included in the email)', type: 'textarea', rows: 3, ph: 'e.g. Please use Elder ___\'s October 2026 talk' }
@@ -32,6 +86,7 @@
       },
       onDelete: function () { App.remove('talks', t.id); }
     });
+    wireSchedule(d, t, box);
   }
 
   function send(t, which) {
@@ -77,9 +132,16 @@
     App.form({
       title: t && t.id ? 'Topic' : 'Add topic', value: t || {},
       fields: [
-        { k: 'date', label: 'Sunday (optional)', type: 'date' },
+        { k: 'date', label: 'Sunday (optional)', type: 'date', half: true },
+        { k: 'kind', label: 'Kind of Sunday', ph: 'e.g. Gospel Principles', half: true },
         { k: 'topic', label: 'Topic', required: true },
-        { k: 'notes', label: 'Notes / talks or scriptures to use', type: 'textarea', rows: 3 }
+        { k: 's1', label: 'Speaker 1', type: 'textarea', rows: 2 },
+        { k: 's2', label: 'Speaker 2', type: 'textarea', rows: 2 },
+        { k: 'both', label: 'Shared theme for both speakers' },
+        { k: 'refs', label: 'Scriptures' },
+        { k: 'youthTopic', label: 'Youth speaker topic', half: true },
+        { k: 'youthName', label: 'Youth speaker', half: true },
+        { k: 'notes', label: 'Other notes', type: 'textarea', rows: 2 }
       ],
       onSave: function (o) { App.save('topics', o).then(function () { App.toast('Saved'); }); },
       onDelete: function () { App.remove('topics', t.id); }
@@ -186,7 +248,7 @@
       out.push(topics.length ? h('div', { class: 'rows' }, topics.map(function (t) {
         var u = used[(t.topic || '').toLowerCase()];
         return h('div', { class: 'row', onclick: function () { editTopic(t); } },
-          h('div', { class: 'rt' }, h('b', null, t.topic), h('small', null, [t.date ? App.fmt(t.date) : 'No date', t.notes].filter(Boolean).join(' · '))),
+          h('div', { class: 'rt' }, h('b', null, t.topic), h('small', null, [t.date ? App.fmt(t.date) : 'No date', t.kind, t.youthName && 'Youth: ' + t.youthName, t.notes].filter(Boolean).join(' · '))),
           u ? h('span', { class: 'pill good' }, u.speaker) : h('span', { class: 'pill' }, 'Open'));
       })) : h('p', { class: 'empty' }, 'No topics yet. Tap "Paste list" to add the whole year at once.'));
     }
