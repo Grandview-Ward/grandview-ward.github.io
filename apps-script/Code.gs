@@ -15,7 +15,7 @@
 var TABLES = {
   callings:   ['id', 'kind', 'person', 'calling', 'org', 'status', 'assigned', 'sustainDate', 'notes', 'updated', 'by'],
   topics:     ['id', 'date', 'topic', 'notes', 'updated', 'by', 'kind', 's1', 's2', 'both', 'refs', 'youthTopic', 'youthName'],
-  talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth'],
+  talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by'],
@@ -254,8 +254,9 @@ var API = {
     which = which === 'reminder' ? 'reminder' : 'invite';
     var t = findTalk_(id);
     var m = buildTalkEmail_(t, which);
-    if (!m.to) throw new Error('Add an email address for ' + (t.speaker || 'this speaker') + ' first.');
+    if (!m.to) throw new Error('Add an email address (or a parent\'s email) for ' + (t.speaker || 'this speaker') + ' first.');
     var opts = { name: m.fromName };
+    if (m.cc) opts.cc = m.cc;
     if (m.html) { opts.htmlBody = m.emailHtml; opts.inlineImages = { logo: logoBlob_() }; opts.attachments = [letterPdf_(t, m.html)]; }
     GmailApp.sendEmail(m.to, m.subject, m.body, opts);
     if (which === 'invite') t.sentAt = new Date().toISOString(); else t.remindedAt = new Date().toISOString();
@@ -455,10 +456,15 @@ function buildTalkEmail_(t, which) {
     return String(tpl || '').replace(/\{(\w+)\}/g, function (m, k) { return k !== 'speakers' && v[k] !== undefined ? v[k] : m; })
       .replace(/\n{3,}/g, '\n\n');
   };
-  var out = { to: String(t.email || '').trim(), fromName: s.wardName + ' Bishopric' };
+  // Youth speakers: the letter goes to the youth with a parent copied, or to the parent if that's the only email.
+  var own = String(t.email || '').trim(), parent = String(t.parentEmail || '').trim();
+  var out = { to: own || parent, cc: own && parent && parent.toLowerCase() !== own.toLowerCase() ? parent : '', fromName: s.wardName + ' Bishopric' };
+  var toParent = !!parent && (!own || out.cc);
+  var parentLine = toParent ? 'Note to parents: we have invited ' + v.name + ' to give a short talk (or share a testimony) in sacrament meeting. Thank you for helping ' + v.name + ' prepare. The details are below.' : '';
+  out.parentNote = parentLine;
   if (which === 'reminder') {
     out.subject = fill(s.reminderSubject);
-    out.body = fill(s.reminderBody);
+    out.body = (parentLine ? parentLine + '\n\n' : '') + fill(s.reminderBody);
     return out;
   }
   var letter = renderLetter_(s.letterBody, v, 'data:image/png;base64,' + LOGO_PNG);
@@ -466,6 +472,11 @@ function buildTalkEmail_(t, which) {
   out.body = letter.text;
   out.html = letter.html; // logo inline: for the app preview and the PDF
   out.emailHtml = renderLetter_(s.letterBody, v, 'cid:logo').html; // Gmail shows the logo as an inline image
+  if (parentLine) {
+    var note = '<p style="font-family:Georgia,serif;font-size:14px;margin:0 0 14px;padding:8px 12px;border:1px solid #999">' + esc_(parentLine) + '</p>';
+    out.emailHtml = note + out.emailHtml;
+    out.body = parentLine + '\n\n' + out.body;
+  }
   return out;
 }
 
@@ -476,13 +487,13 @@ function dailyReminders() {
   if (!days) return;
   var now = parseDate_(today_());
   rows_('talks').forEach(function (t) {
-    if (!t.email || !t.sentAt || t.remindedAt) return;
+    if (!(t.email || t.parentEmail) || !t.sentAt || t.remindedAt) return;
     var d = parseDate_(t.date); if (!d) return;
     var left = Math.round((d - now) / 864e5);
     if (left >= 0 && left <= days) {
       try {
         var m = buildTalkEmail_(t, 'reminder');
-        GmailApp.sendEmail(m.to, m.subject, m.body, { name: m.fromName });
+        GmailApp.sendEmail(m.to, m.subject, m.body, m.cc ? { name: m.fromName, cc: m.cc } : { name: m.fromName });
         t.remindedAt = new Date().toISOString(); t.by = 'Automatic reminder';
         upsert_('talks', t);
       } catch (err) { console.error('Reminder failed for ' + t.speaker + ': ' + err); }
