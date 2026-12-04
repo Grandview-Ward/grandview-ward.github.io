@@ -45,6 +45,8 @@ var DEFAULT_SETTINGS = {
   apptLength: '15',
   visitDay: '4',
   visitTime: '19:00',
+  conductOrder: 'Bishop Belloli, Brother Epling, Brother Ireland',
+  conductStart: '2026-12',
   inviteSubject: 'Sacrament meeting talk on {date}',
   inviteBody:
     'Dear {name},\n\n' +
