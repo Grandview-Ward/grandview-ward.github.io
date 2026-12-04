@@ -72,6 +72,22 @@
     var diff = (+m1[1] * 12 + +m1[2]) - (+m0[1] * 12 + +m0[2]);
     return names[((diff % names.length) + names.length) % names.length];
   }
+  /* Speaker check: has this person spoken (or been assigned) within the last N months (Settings, default 8)? */
+  function talkName(n) { return String(n || '').toLowerCase().replace(/\b(brother|sister|bro\.?|sis\.?|elder|bishop|president|pres\.?)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function recentTalk(d, name, date, id) {
+    var key = talkName(name), when = parse(date || today()), months = +(((d && d.settings) || {}).spokeMonths || 8);
+    if (!key || !when) return null;
+    return ((d && d.talks) || []).filter(function (t) {
+      var x = parse(t.date); return t.id !== id && x && talkName(t.speaker) === key && Math.abs(when - x) / 864e5 <= months * 30.44;
+    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0] || null;
+  }
+  function checkSpeaker(d, o) {
+    var r = recentTalk(d, o.speaker, o.date, o.id);
+    if (!r) return Promise.resolve(true);
+    var n = Math.round(Math.abs(parse(o.date || today()) - parse(r.date)) / (864e5 * 30.44));
+    var when = parse(r.date) > parse(o.date || today()) ? 'is already scheduled to speak on ' + fmt(r.date, true) : 'spoke on ' + fmt(r.date, true) + (n ? ' (about ' + n + ' month' + (n > 1 ? 's' : '') + ' ago)' : '');
+    return confirmBox('Spoke recently', o.speaker + ' ' + when + (r.topic ? ' on \u201c' + r.topic + '\u201d' : '') + '. Save anyway?', 'Save anyway');
+  }
   function sundays(n, from) { var out = [], d = parse(nextSunday(from)); for (var i = 0; i < n; i++) { out.push(iso(d)); d.setDate(d.getDate() + 7); } return out; }
   function fmtTime(t) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return t || '';
@@ -300,7 +316,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
