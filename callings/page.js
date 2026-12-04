@@ -36,9 +36,11 @@
     var list = all.filter(function (c) {
       if (filter === 'open') return !done(c);
       if (filter === 'sustain') return c.sustainDate && App.daysUntil(c.sustainDate) >= 0;
+      if (filter === 'setapart') return c.kind !== 'Release' && c.status === 'Sustained';
       if (filter === 'done') return done(c);
       return true;
     });
+    var setApart = all.filter(function (c) { return c.kind !== 'Release' && c.status === 'Sustained'; }).length;
     var chip = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': filter === k ? 'true' : 'false', onclick: function () { filter = k; App.paint(); } }, t); };
 
     var groups = {};
@@ -48,7 +50,7 @@
 
     return [
       App.header('Callings', 'Calls & releases'),
-      h('div', { class: 'hd' }, h('div', { class: 'chips' }, chip('open', 'In progress'), chip('sustain', 'To sustain'), chip('done', 'Done'), chip('all', 'All')),
+      h('div', { class: 'hd' }, h('div', { class: 'chips' }, chip('open', 'In progress'), chip('sustain', 'To sustain'), chip('setapart', 'Needs to be set apart' + (setApart ? ' (' + setApart + ')' : '')), chip('done', 'Done'), chip('all', 'All')),
         h('button', { class: 'btn primary', onclick: function () { edit(); } }, '+ Add')),
       list.length ? order.filter(function (s) { return groups[s]; }).map(function (s) {
         return [h('div', { class: 'grp' }, s + ' (' + groups[s].length + ')'), h('div', { class: 'rows' }, groups[s].map(function (c) {
@@ -61,7 +63,7 @@
               e.stopPropagation(); App.save('callings', Object.assign({}, c, { status: n })).then(function () { App.toast(c.person + ': ' + n); });
             } }, n + ' ›') : h('span', { class: 'pill good' }, 'Done'));
         }))];
-      }) : h('p', { class: 'empty' }, filter === 'open' ? 'Nothing in progress. Tap + Add to propose a calling or release.' : 'Nothing here yet.'),
+      }) : h('p', { class: 'empty' }, filter === 'open' ? 'Nothing in progress. Tap + Add to propose a calling or release.' : filter === 'setapart' ? 'Everyone sustained has been set apart.' : 'Nothing here yet.'),
       h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Tip: record the final calling in LCR, then tap the last step here so it drops off the list.')
     ];
   });
