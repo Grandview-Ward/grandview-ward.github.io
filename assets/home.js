@@ -10,6 +10,7 @@
     ['youngmen', 'Young Men', 'Tuesday activities'],
     ['calendar', 'Calendar', 'Google Calendar'],
     ['agenda', 'Agenda', 'Meetings & to-dos'],
+    ['handbook', 'Handbook', 'General Handbook'],
     ['settings', 'Settings', 'Bishopric & email']
   ];
   var DONE_CALL = /recorded|declined/i;
