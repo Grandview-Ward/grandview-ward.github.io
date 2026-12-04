@@ -105,7 +105,7 @@
         var day = (d.sundays || []).filter(function (s) { return s.date === date; })[0] || {};
         var list = (d.talks || []).filter(function (t) { return t.date === date; }).sort(function (a, b) { return (+a.order || 9) - (+b.order || 9); });
         var topic = topicFor(d, date);
-        out.push(h('div', { class: 'grp' }, App.fmt(date) + (day.fast === 'yes' ? ' · Fast Sunday' : topic ? ' · ' + topic : '')));
+        out.push(h('div', { class: 'grp' }, App.fmt(date) + (App.fast(d, date) ? ' · Fast & testimony meeting' : topic ? ' · ' + topic : '')));
         out.push(h('div', { class: 'rows' }, list.map(function (t) {
           return h('div', { class: 'row', onclick: function () { edit(t, d); } },
             h('div', { class: 'rt' }, h('b', null, t.speaker, ' ', status(t)), h('small', null, [t.topic || 'No topic', (t.minutes || '?') + ' min', t.email || 'no email'].join(' · '))),
