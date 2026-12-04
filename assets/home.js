@@ -8,6 +8,7 @@
     ['interviews', 'Appointments', 'Bishop\'s nights'],
     ['visits', 'Visits', 'Who to visit'],
     ['youngmen', 'Young Men', 'Tuesday activities'],
+    ['activities', 'Activities', 'RS, EQ & ward'],
     ['calendar', 'Calendar', 'Google Calendar'],
     ['agenda', 'Agenda', 'Meetings & to-dos'],
     ['handbook', 'Handbook', 'General Handbook'],

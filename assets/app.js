@@ -19,6 +19,7 @@
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="8" cy="14.5" r="1"/><circle cx="12" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/><circle cx="8" cy="18" r="1"/><circle cx="12" cy="18" r="1"/>',
     visits: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 17.5s-3-1.9-3-3.9a1.6 1.6 0 013-.8 1.6 1.6 0 013 .8c0 2-3 3.9-3 3.9z"/>',
     youngmen: '<circle cx="8" cy="7" r="3"/><circle cx="16.5" cy="8" r="2.5"/><path d="M2.5 20c.6-3.8 2.8-6 5.5-6s4.9 2.2 5.5 6"/><path d="M13.5 14.6c.9-.7 1.9-1.1 3-1.1 2.4 0 4.2 1.9 4.7 5.5"/>',
+    activities: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
     handbook: '<path d="M4 4.5A1.5 1.5 0 015.5 3H19v15H5.5A1.5 1.5 0 004 19.5z"/><path d="M4 19.5A1.5 1.5 0 005.5 21H19v-3"/><path d="M9 7h6M9 10h4"/>',
     agenda: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'
@@ -97,7 +98,7 @@
   /* ---------- server ---------- */
   var auth = store.get('auth', null);
   var data = store.get('data', null);
-  var renderFn = null, loading = false;
+  var renderFn = null, loading = false, curTab = '';
 
   function configured() { return W.api && W.api.indexOf('PASTE_') !== 0; }
 
@@ -152,8 +153,14 @@
       .catch(function (e) { toast(e.message, true); load(); });
   }
 
+  function limited() { return !!(data && data.role === 'activities'); }
+
   function paint() {
     if (!renderFn || !data) return;
+    if (limited()) { // auxiliary presidents only get the Activities page
+      if (curTab !== 'activities') { location.replace(BASE + 'activities/'); return; }
+      var bn = document.querySelector('.bnav'); if (bn) { bn.remove(); document.body.classList.remove('has-nav'); }
+    }
     var root = document.getElementById('app');
     var y = window.scrollY;
     root.innerHTML = '';
@@ -182,7 +189,7 @@
       }).catch(function (e) { auth = null; btn.disabled = false; btn.textContent = 'Sign in'; err.textContent = e.message; });
     } },
       h('h3', null, (W.name || 'Ward') + ' Bishopric'),
-      h('p', { class: 'muted', style: 'margin:0' }, 'For the bishopric and clerks.'),
+      h('p', { class: 'muted', style: 'margin:0' }, 'For the bishopric and clerks. Relief Society and Elders Quorum presidents: use the activities passcode.'),
       h('div', { class: 'field' }, h('label', { for: 'gname' }, 'Your name'), name),
       h('div', { class: 'field' }, h('label', { for: 'gpass' }, 'Passcode'), pass),
       err, btn);
@@ -290,14 +297,14 @@
   function header(title, sub, opts) {
     opts = opts || {};
     return h('header', { class: 'top' },
-      h('a', { class: 'logo', href: BASE, 'aria-label': 'Home', html: LOGO }),
+      h('a', { class: 'logo', href: limited() ? BASE + 'activities/' : BASE, 'aria-label': 'Home', html: LOGO }),
       h('div', null, opts.back !== false && title ? h('a', { class: 'back', href: BASE }, '‹ Home') : null, h('h1', null, title || (W.name || 'Ward')), h('div', { class: 'sub' }, sub || (W.stake || ''))),
-      h('a', { class: 'gear', href: BASE + 'settings/', 'aria-label': 'Settings', html: svg('settings') }));
+      limited() ? h('span') : h('a', { class: 'gear', href: BASE + 'settings/', 'aria-label': 'Settings', html: svg('settings') }));
   }
 
   function start(tab, render) {
-    renderFn = render;
-    nav(tab);
+    renderFn = render; curTab = tab;
+    if (!limited()) nav(tab);
     var go = function () {
       if (!auth || !configured()) return gate();
       if (data) paint();
