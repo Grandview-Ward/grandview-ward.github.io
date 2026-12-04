@@ -88,6 +88,7 @@
         h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: function () { window.print(); } }, 'Print'), h('button', { class: 'btn dark', onclick: function () { editMeeting(m); } }, 'Edit'))));
       out.push(h('div', { class: 'card' },
         h('h3', null, m.type + ' Meeting'), h('div', { class: 'muted' }, App.fmt(m.date, true)),
+        m.prayer || m.thought ? h('div', null, m.prayer ? [h('b', null, 'Opening prayer: '), m.prayer, ' '] : null, m.thought ? [h('b', null, ' Spiritual thought: '), m.thought] : null) : null,
         h('ol', { style: 'margin:4px 0;padding-left:22px;display:grid;gap:4px' }, (m.items || '').split('\n').filter(function (x) { return x.trim(); }).map(function (x) { return h('li', null, x); })),
         openActs.length ? [h('b', null, 'Follow up on open action items'), h('ul', { style: 'margin:0;padding-left:22px' }, openActs.map(function (a) { return h('li', null, a.task + (a.owner ? ' (' + a.owner + ')' : '')); }))] : null,
         m.notes ? [h('b', null, 'Notes'), h('div', { style: 'white-space:pre-wrap' }, m.notes)] : null));
