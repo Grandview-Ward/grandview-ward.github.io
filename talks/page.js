@@ -70,6 +70,7 @@
         { k: 'order', label: 'Order', type: 'select', options: ['1', '2', '3', '4', '5'], def: String(((d.talks || []).filter(function (x) { return x.date === t.date; }).length || 0) + 1), half: true },
         { k: 'speaker', label: 'Speaker', required: true, ph: 'Full name' },
         { k: 'email', label: 'Email', type: 'email', ph: 'name@example.com', inputmode: 'email' },
+        { k: 'parentEmail', label: 'Parent\'s email (for youth speakers)', type: 'email', ph: 'parent@example.com', inputmode: 'email', hint: 'The letter goes to the youth with the parent copied, or just to the parent if the youth has no email.' },
         { k: 'topic', label: 'Topic', type: 'textarea', rows: 3, hint: 'Filled in from the topic schedule for that Sunday. Change it as needed.' },
         { k: 'minutes', label: 'Minutes', type: 'number', inputmode: 'numeric', half: true },
         { k: 'youth', label: 'Youth speaker (about 5 minutes, a short talk or testimony)', type: 'checkbox' },
@@ -80,7 +81,7 @@
         App.checkSpeaker(d, o).then(function (ok) {
           if (!ok) return;
           App.save('talks', o).then(function (s) {
-            if (!t.id && s.email) send(s, 'invite'); else App.toast('Saved');
+            if (!t.id && (s.email || s.parentEmail)) send(s, 'invite'); else App.toast('Saved');
           });
         });
       },
@@ -95,7 +96,8 @@
       var gmail = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(m.to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body);
       App.sheet(w === 'invite' ? 'Send talk assignment' : 'Send reminder',
         h('div', { style: 'display:grid;gap:8px' },
-          h('div', { class: 'kv' }, h('span', null, 'To'), h('b', null, m.to || 'No email yet'), h('span', null, 'Subject'), h('b', null, m.subject)),
+          h('div', { class: 'kv' }, h('span', null, 'To'), h('b', null, m.to || 'No email yet'), m.cc ? h('span', null, 'Cc') : null, m.cc ? h('b', null, m.cc + ' (parent)') : null, h('span', null, 'Subject'), h('b', null, m.subject)),
+          m.parentNote ? h('div', { class: 'hint' }, 'Starts with: ' + m.parentNote) : null,
           m.html ? h('div', { class: 'mail letter', html: m.html }) : h('div', { class: 'mail' }, m.body),
           h('p', { class: 'muted', style: 'margin:0;font-size:.84rem' }, w === 'invite'
             ? 'Sends from the bishopric Gmail, with the letter in the email and attached as a PDF. To change the wording for everyone, edit "Talk assignment letter" in Settings.'
@@ -232,7 +234,7 @@
         out.push(h('div', { class: 'grp' }, App.fmt(date) + (App.fast(d, date) ? ' · Fast & testimony meeting' : topic ? ' · ' + topic : '')));
         out.push(h('div', { class: 'rows' }, list.map(function (t) {
           return h('div', { class: 'row', onclick: function () { edit(t, d); } },
-            h('div', { class: 'rt' }, h('b', null, t.speaker, ' ', status(t)), h('small', null, [t.youth === 'yes' ? 'Youth' : '', t.topic || 'No topic', (t.minutes || '?') + ' min', t.email || 'no email'].filter(Boolean).join(' · '))),
+            h('div', { class: 'rt' }, h('b', null, t.speaker, ' ', status(t)), h('small', null, [t.youth === 'yes' ? 'Youth' : '', t.topic || 'No topic', (t.minutes || '?') + ' min', t.email || (t.parentEmail ? 'parent: ' + t.parentEmail : 'no email')].filter(Boolean).join(' · '))),
             !t.sentAt ? h('button', { class: 'btn sm primary', onclick: function (e) { e.stopPropagation(); send(t, 'invite'); } }, 'Send letter')
               : h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); send(t, 'reminder'); } }, t.remindedAt ? 'Remind again' : 'Remind'));
         }), h('button', { class: 'row', onclick: function () { edit({ date: date }, d); } }, h('div', { class: 'rt' }, h('small', null, '+ Add speaker for ' + App.fmt(date))))));
