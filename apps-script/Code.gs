@@ -48,6 +48,8 @@ var DEFAULT_SETTINGS = {
   conductOrder: 'Bishop Belloli, Brother Epling, Brother Ireland',
   conductStart: '2026-12',
   spokeMonths: '8',
+  speakerAlerts: 'on',
+  speakerAlertWeeks: '3',
   inviteSubject: 'Sacrament meeting talk on {date}',
   inviteBody:
     'Dear {name},\n\n' +
@@ -268,6 +270,9 @@ var API = {
     return added;
   },
 
+  /** Which bishopric members have Sundays without speakers in the next few weeks. send=true emails them now. */
+  speakerAlerts: function (who, send) { return sendSpeakerAlerts_(!!send); },
+
   testEmail: function (who) {
     var me = Session.getEffectiveUser().getEmail();
     GmailApp.sendEmail(me, 'Ward app test email', 'This is a test from the ' + getSettings_().wardName + ' bishopric app, sent by ' + who + '.');
@@ -465,6 +470,8 @@ function setup() {
   ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(8).create();
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'sundayArchive') ScriptApp.deleteTrigger(tr); });
   ScriptApp.newTrigger('sundayArchive').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).create();
+  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'weeklySpeakerAlerts') ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger('weeklySpeakerAlerts').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
   CalendarApp.getDefaultCalendar(); GmailApp.getAliases(); DriveApp.getRootFolder(); // ask for permissions now
   if (!PropertiesService.getScriptProperties().getProperty('PASSCODE')) {
     console.warn('Remember to add a PASSCODE in Project Settings > Script Properties before using the app.');
@@ -504,12 +511,7 @@ function agendaData_(date) {
   var day = rows_('sundays').filter(function (r) { return r.date === date; })[0] || {};
   var d = parseDate_(date);
   var fast = day.fast === 'yes' || (day.fast !== 'no' && d.getDay() === 0 && d.getDate() <= 7);
-  var conducting = day.conducting;
-  if (!conducting) {
-    var names = String(s.conductOrder || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-    var m0 = /^(\d{4})-(\d{2})/.exec(s.conductStart || '');
-    if (names.length && m0) { var diff = (d.getFullYear() * 12 + d.getMonth() + 1) - (Number(m0[1]) * 12 + Number(m0[2])); conducting = names[((diff % names.length) + names.length) % names.length]; }
-  }
+  var conducting = day.conducting || conductorFor_(date, s);
   var bishop = rows_('people').filter(function (p) { return /^bishop$/i.test(p.role || ''); })[0];
   return {
     s: s, day: day, fast: fast, conducting: conducting || '', presiding: day.presiding || (bishop ? bishop.name : ''),
@@ -593,4 +595,65 @@ function writeAgendaDoc_(date) {
   doc.saveAndClose();
   var file = DriveApp.getFileById(doc.getId()); file.setDescription(TAG); file.moveTo(folder);
   return { url: doc.getUrl(), name: title, folder: folder.getName() };
+}
+
+/* ------------------------------------------------------------------ speaker reminders to the bishopric */
+
+/** Who is over a Sunday: the monthly conducting rotation in Settings. */
+function conductorFor_(date, s) {
+  s = s || getSettings_();
+  var d = parseDate_(date); if (!d) return '';
+  var names = String(s.conductOrder || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  var m0 = /^(\d{4})-(\d{2})/.exec(s.conductStart || '');
+  if (!names.length || !m0) return '';
+  var diff = (d.getFullYear() * 12 + d.getMonth() + 1) - (Number(m0[1]) * 12 + Number(m0[2]));
+  return names[((diff % names.length) + names.length) % names.length];
+}
+
+/** Sundays in the next N weeks with no speakers (skipping fast Sundays and special programs), grouped by who is over that month. */
+function speakerGaps_(weeks) {
+  var s = getSettings_(), today = parseDate_(today_());
+  var sundays = rows_('sundays'), talks = rows_('talks'), topics = rows_('topics'), people = rows_('people');
+  var out = {};
+  var d = new Date(today.getTime()); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
+  for (var i = 0; i < weeks; i++, d.setDate(d.getDate() + 7)) {
+    var iso = Utilities.formatDate(d, ZONE, 'yyyy-MM-dd');
+    var day = sundays.filter(function (r) { return r.date === iso; })[0] || {};
+    var fast = day.fast === 'yes' || (day.fast !== 'no' && d.getDate() <= 7);
+    if (fast || day.programNotes) continue;
+    if (talks.some(function (t) { return t.date === iso && t.speaker; })) continue;
+    var who = conductorFor_(iso, s);
+    var p = people.filter(function (x) { return x.name === who; })[0] || {};
+    var topic = (topics.filter(function (t) { return t.date === iso; })[0] || {}).topic || '';
+    var key = who || '(no one assigned)';
+    (out[key] = out[key] || { name: who, email: p.email || '', sundays: [] }).sundays.push({ date: iso, topic: topic });
+  }
+  return Object.keys(out).map(function (k) { return out[k]; });
+}
+
+function sendSpeakerAlerts_(send) {
+  var s = getSettings_(), weeks = Number(s.speakerAlertWeeks || 3), res = [];
+  speakerGaps_(weeks).forEach(function (g) {
+    var lines = g.sundays.map(function (x) {
+      return '  • ' + Utilities.formatDate(parseDate_(x.date), ZONE, 'EEEE, MMMM d') + (x.topic ? ' — topic: ' + x.topic : '');
+    });
+    var first = (g.name || '').replace(/^(bishop|brother)\s+/i, '');
+    var subject = 'Reminder: speakers needed for ' + (g.sundays.length > 1 ? g.sundays.length + ' Sundays' : Utilities.formatDate(parseDate_(g.sundays[0].date), ZONE, 'MMM d'));
+    var body = 'Hi ' + (g.name || 'there') + ',\n\n' +
+      'This is a friendly reminder from the ' + s.wardName + ' bishopric app. The following Sunday' + (g.sundays.length > 1 ? 's' : '') +
+      ' in your month still ' + (g.sundays.length > 1 ? 'don’t' : 'doesn’t') + ' have speakers assigned:\n\n' + lines.join('\n') + '\n\n' +
+      'Please line up speakers and send their invitations from the app so they have plenty of time to prepare, and so we don’t forget anyone.\n\n' +
+      'Open Talks: https://grandview-ward.github.io/talks/\n\n' +
+      'Thanks, ' + (first ? 'Brother ' + first : '') + '!\n— ' + s.wardName + ' Bishopric app';
+    var r = { name: g.name, email: g.email, sundays: g.sundays.map(function (x) { return x.date; }), sent: false };
+    if (send && g.email && s.speakerAlerts !== 'off') { GmailApp.sendEmail(g.email, subject, body, { name: s.wardName + ' Bishopric' }); r.sent = true; }
+    res.push(r);
+  });
+  return res;
+}
+
+/** Runs Monday mornings (setup() adds the trigger). */
+function weeklySpeakerAlerts() {
+  try { console.log(JSON.stringify(sendSpeakerAlerts_(true))); }
+  catch (err) { console.error('Speaker alerts: ' + err); }
 }
