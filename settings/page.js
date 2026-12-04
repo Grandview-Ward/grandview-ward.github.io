@@ -1,0 +1,87 @@
+/* Settings: bishopric roster, ward info, email and agenda templates, sign out. */
+(function () {
+  var h = App.h;
+  var ROLES = ['Bishop', 'First Counselor', 'Second Counselor', 'Executive Secretary', 'Ward Clerk', 'Assistant Clerk', 'Other'];
+
+  function editPerson(p) {
+    App.form({
+      title: p && p.id ? 'Bishopric member' : 'Add person', value: p || { role: 'Bishop' },
+      fields: [
+        { k: 'name', label: 'Name', required: true, ph: 'e.g. Bishop Smith' },
+        { k: 'role', label: 'Role', type: 'select', options: ROLES },
+        { k: 'email', label: 'Email', type: 'email', inputmode: 'email' },
+        { k: 'phone', label: 'Phone', type: 'tel', inputmode: 'tel' }
+      ],
+      onSave: function (o) { App.save('people', o).then(function () { App.toast('Saved'); }); },
+      onDelete: function () { App.remove('people', p.id); }
+    });
+  }
+
+  function editSettings(s, title, fields) {
+    App.form({
+      title: title, value: s, fields: fields,
+      onSave: function (o) {
+        App.call('saveSettings', o).then(function (ns) { App.data().settings = ns; App.paint(); App.toast('Saved'); }).catch(function (e) { App.toast(e.message, true); });
+      }
+    });
+  }
+
+  var VARS = 'You can use {name}, {fullname}, {date}, {weekday}, {topic}, {minutes}, {notes}, {ward}, {meetingTime}, {address}.';
+
+  App.start('', function (d) {
+    var s = d.settings || {};
+    var order = function (p) { var i = ROLES.indexOf(p.role); return i < 0 ? 99 : i; };
+    var ppl = (d.people || []).slice().sort(function (a, b) { return order(a) - order(b); });
+    var section = function (title, sub, onEdit) {
+      return h('button', { class: 'row', onclick: onEdit }, h('div', { class: 'rt' }, h('b', null, title), h('small', null, sub)), h('i', { class: 'go' }, '›'));
+    };
+    return [
+      App.header('Settings', 'Bishopric app'),
+      h('div', { class: 'card' }, h('div', null, 'Signed in as ', h('b', null, App.me())),
+        h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: function () { App.load().then(function () { App.toast('Up to date'); }); } }, 'Refresh data'),
+          h('button', { class: 'btn danger', onclick: App.signOut }, 'Sign out'))),
+
+      h('div', { class: 'hd' }, h('h2', null, 'Bishopric & clerks'), h('button', { class: 'btn primary sm', onclick: function () { editPerson(); } }, '+ Add')),
+      ppl.length ? h('div', { class: 'rows' }, ppl.map(function (p) {
+        return h('button', { class: 'row', onclick: function () { editPerson(p); } }, h('div', { class: 'rt' }, h('b', null, p.name), h('small', null, [p.role, p.email, p.phone].filter(Boolean).join(' · '))), h('i', { class: 'go' }, '›'));
+      })) : h('p', { class: 'empty' }, 'Add the bishop, counselors, executive secretary and clerks. Their names fill the "who" lists across the app.'),
+
+      h('div', { class: 'hd' }, h('h2', null, 'Ward & automation')),
+      h('div', { class: 'rows' },
+        section('Ward info', [s.wardName, s.stakeName, s.meetingTime].filter(Boolean).join(' · '), function () {
+          editSettings(s, 'Ward info', [
+            { k: 'wardName', label: 'Ward name' }, { k: 'stakeName', label: 'Stake' },
+            { k: 'meetingTime', label: 'Sacrament meeting time', ph: '9:00 AM', half: true }, { k: 'address', label: 'Building address', half: true }]);
+        }),
+        section('Automatic talk reminders', +s.reminderDays ? s.reminderDays + ' days before the talk, every morning at 8' : 'Off', function () {
+          editSettings(s, 'Automatic talk reminders', [{ k: 'reminderDays', label: 'Days before the talk', type: 'select', options: [{ v: '0', t: 'Off' }, '2', '3', '4', '5', '6', '7', '10'], hint: 'Only speakers who were sent an invite get a reminder, and only once.' }]);
+        }),
+        section('Google Calendar for interviews', s.calendar === 'off' ? 'Off' : 'On — bishopric calendar', function () {
+          editSettings(s, 'Google Calendar', [{ k: 'calendar', label: 'Add interviews to the bishopric Google Calendar', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] }]);
+        })),
+
+      h('div', { class: 'hd' }, h('h2', null, 'Templates')),
+      h('div', { class: 'rows' },
+        section('Talk invite email', s.inviteSubject, function () {
+          editSettings(s, 'Talk invite email', [{ k: 'inviteSubject', label: 'Subject' }, { k: 'inviteBody', label: 'Message', type: 'textarea', rows: 12, hint: VARS }]);
+        }),
+        section('Talk reminder email', s.reminderSubject, function () {
+          editSettings(s, 'Talk reminder email', [{ k: 'reminderSubject', label: 'Subject' }, { k: 'reminderBody', label: 'Message', type: 'textarea', rows: 12, hint: VARS }]);
+        }),
+        section('Agenda templates', 'Bishopric, ward council, youth council', function () {
+          editSettings(s, 'Agenda templates', [
+            { k: 'agendaBishopric', label: 'Bishopric meeting', type: 'textarea', rows: 8 },
+            { k: 'agendaWardCouncil', label: 'Ward council', type: 'textarea', rows: 8 },
+            { k: 'agendaYouthCouncil', label: 'Youth council', type: 'textarea', rows: 6 }]);
+        }),
+        section('Send a test email', 'Sends one to the bishopric Gmail to check it works', function () {
+          App.call('testEmail').then(function (to) { App.toast('Test email sent to ' + to); }).catch(function (e) { App.toast(e.message, true); });
+        })),
+
+      h('div', { class: 'card' }, h('b', null, 'How this app works'),
+        h('div', { class: 'muted', style: 'font-size:.9rem' },
+          'Everything is saved in the "Grandview Ward App" Google Sheet in the bishopric Google Drive (ifgrandviewbishopric@gmail.com). Emails go out from that Gmail, and interviews land on its Google Calendar. ' +
+          'Please keep confidential matters (worthiness, counseling, financial details) out of the app — schedule here, counsel in person, record in LCR.'))
+    ];
+  });
+})();
