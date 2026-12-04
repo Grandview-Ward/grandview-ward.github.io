@@ -47,6 +47,7 @@ var DEFAULT_SETTINGS = {
   visitTime: '19:00',
   conductOrder: 'Bishop Belloli, Brother Epling, Brother Ireland',
   conductStart: '2026-12',
+  spokeMonths: '8',
   inviteSubject: 'Sacrament meeting talk on {date}',
   inviteBody:
     'Dear {name},\n\n' +
@@ -250,6 +251,23 @@ var API = {
     return id;
   },
 
+  /** Saves a Sunday's conducting agenda as a Google Doc in Drive (Sacrament Meeting / Conducting Agenda / year / quarter). */
+  archiveAgenda: function (who, date) {
+    if (!parseDate_(date)) throw new Error('Pick a Sunday.');
+    return writeAgendaDoc_(date);
+  },
+
+  /** Adds past speakers in bulk. Each line: "2026-10-25 | Name | topic". */
+  importTalks: function (who, text) {
+    var added = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var p = line.split('|').map(function (x) { return x.trim(); });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(p[0] || '') || !p[1]) return;
+      added.push(API.save(who, 'talks', { date: p[0], speaker: p[1], topic: p[2] || '', sentAt: 'imported', remindedAt: 'imported' }));
+    });
+    return added;
+  },
+
   testEmail: function (who) {
     var me = Session.getEffectiveUser().getEmail();
     GmailApp.sendEmail(me, 'Ward app test email', 'This is a test from the ' + getSettings_().wardName + ' bishopric app, sent by ' + who + '.');
@@ -445,9 +463,133 @@ function setup() {
   var first = ss_().getSheetByName('Sheet1'); if (first && ss_().getSheets().length > 1 && first.getLastRow() === 0) ss_().deleteSheet(first);
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'dailyReminders') ScriptApp.deleteTrigger(tr); });
   ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(8).create();
-  CalendarApp.getDefaultCalendar(); GmailApp.getAliases(); // ask for permissions now
+  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'sundayArchive') ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger('sundayArchive').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).create();
+  CalendarApp.getDefaultCalendar(); GmailApp.getAliases(); DriveApp.getRootFolder(); // ask for permissions now
   if (!PropertiesService.getScriptProperties().getProperty('PASSCODE')) {
     console.warn('Remember to add a PASSCODE in Project Settings > Script Properties before using the app.');
   }
   console.log('Setup done. Now Deploy > New deployment > Web app.');
+}
+
+/* ------------------------------------------------------------------ Sunday agenda archive */
+
+/** Runs Sunday night (setup() adds the trigger): saves that day's conducting agenda to Drive. */
+function sundayArchive() {
+  try { API.archiveAgenda('Automatic Sunday save', today_()); }
+  catch (err) { console.error('Agenda archive: ' + err); }
+}
+
+function talkName_(n) { return String(n || '').toLowerCase().replace(/\b(brother|sister|bro\.?|sis\.?|elder|bishop|president|pres\.?)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+/** Sacrament Meeting / Conducting Agenda / YYYY / Qn, matching the folders already in Drive (made if missing). */
+function agendaFolder_(date) {
+  var d = parseDate_(date);
+  var child = function (parent, test, make) {
+    var it = parent ? parent.getFolders() : DriveApp.getFolders();
+    while (it.hasNext()) { var f = it.next(); if (test(f.getName())) return f; }
+    return parent ? parent.createFolder(make) : DriveApp.createFolder(make);
+  };
+  var top = null, all = DriveApp.getFoldersByName('Sacrament Meeting');
+  while (all.hasNext() && !top) { var f = all.next(); if (f.getFoldersByName('Conducting Agenda').hasNext()) top = f; }
+  if (!top) { all = DriveApp.getFoldersByName('Sacrament Meeting'); top = all.hasNext() ? all.next() : DriveApp.createFolder('Sacrament Meeting'); }
+  var ca = child(top, function (n) { return /^conducting agenda$/i.test(n.trim()); }, 'Conducting Agenda');
+  var yr = String(d.getFullYear()), q = Math.floor(d.getMonth() / 3) + 1;
+  var y = child(ca, function (n) { return n.trim() === yr; }, yr);
+  return child(y, function (n) { return new RegExp('^q\\s*' + q + '$', 'i').test(n.trim()); }, 'Q' + q);
+}
+
+function agendaData_(date) {
+  var s = getSettings_();
+  var day = rows_('sundays').filter(function (r) { return r.date === date; })[0] || {};
+  var d = parseDate_(date);
+  var fast = day.fast === 'yes' || (day.fast !== 'no' && d.getDay() === 0 && d.getDate() <= 7);
+  var conducting = day.conducting;
+  if (!conducting) {
+    var names = String(s.conductOrder || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var m0 = /^(\d{4})-(\d{2})/.exec(s.conductStart || '');
+    if (names.length && m0) { var diff = (d.getFullYear() * 12 + d.getMonth() + 1) - (Number(m0[1]) * 12 + Number(m0[2])); conducting = names[((diff % names.length) + names.length) % names.length]; }
+  }
+  var bishop = rows_('people').filter(function (p) { return /^bishop$/i.test(p.role || ''); })[0];
+  return {
+    s: s, day: day, fast: fast, conducting: conducting || '', presiding: day.presiding || (bishop ? bishop.name : ''),
+    talks: rows_('talks').filter(function (t) { return t.date === date; }).sort(function (a, b) { return (Number(a.order) || 9) - (Number(b.order) || 9); }),
+    calls: rows_('callings').filter(function (c) { return c.sustainDate === date && !/declined/i.test(c.status || ''); })
+  };
+}
+
+/** Builds the agenda as a Google Doc in the right folder. Returns its link. */
+function writeAgendaDoc_(date) {
+  var a = agendaData_(date), day = a.day, d = parseDate_(date);
+  var name = (d.getMonth() + 1) + '/' + d.getDate() + '/' + String(d.getFullYear()).slice(2);
+  var folder = agendaFolder_(date);
+  var TAG = 'Saved by the ward bishopric app', title = name;
+  [name, name + ' (app)'].forEach(function (nm) {
+    var it = folder.getFilesByName(nm);
+    while (it.hasNext()) { var f = it.next(); if (f.getDescription() === TAG) { f.setTrashed(true); } else if (nm === name) { title = name + ' (app)'; } }
+  });
+  var doc = DocumentApp.create(title), body = doc.getBody();
+  body.setMarginTop(36).setMarginBottom(36).setMarginLeft(50).setMarginRight(50);
+  var blank = '__________';
+  var v = function (x) { return x ? String(x) : blank; };
+  var list = function (arr) { return arr.map(function (c) { return c.person + ' (' + c.calling + ')'; }).join('; '); };
+  var P = function (label, text, opts) {
+    opts = opts || {};
+    var p = body.appendParagraph((label ? label + ' ' : '') + (text || ''));
+    p.setSpacingAfter(4).setSpacingBefore(0);
+    var t = p.editAsText(); t.setFontSize(11).setBold(false);
+    if (label) t.setBold(0, label.length - 1, true);
+    if (opts.center) p.setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    if (opts.indent) p.setIndentStart(18).setIndentFirstLine(18);
+    if (opts.bold) t.setBold(true);
+    return p;
+  };
+  body.clear();
+  var h = body.getParagraphs()[0].setText((a.s.wardName || 'Grandview Ward') + ' Sacrament Meeting – Agenda');
+  h.setAlignment(DocumentApp.HorizontalAlignment.CENTER).editAsText().setBold(true).setFontSize(14);
+  P('', 'Conducting: ' + v(a.conducting) + ' | Presiding: ' + v(a.presiding) + ' | Date: ' + name + (a.fast ? ' | Fast & Testimony Meeting' : ''), { center: true });
+  P('', '1. Greeting and Welcome (new members and visitors)');
+  P('', '2. Acknowledge Visiting Authorities: ' + v(day.visiting));
+  P('', '3. Acknowledge the Organist and Chorister: ' + v([day.organist, day.chorister].filter(Boolean).join(' / ')));
+  if (day.announcements) P('Announcements:', day.announcements);
+  P('Opening Hymn:', v(day.openingHymn) + '     Invocation: ' + v(day.invocation));
+  P('Stake Business:', day.stakeBusiness || '');
+  P('Ward Business:', 'Name & Position');
+  var rel = a.calls.filter(function (c) { return c.kind === 'Release'; }), sus = a.calls.filter(function (c) { return c.kind !== 'Release'; });
+  P('Releases:', '“We have released the following individuals: ' + (rel.length ? list(rel) : blank) + '. We propose that they be given a vote of thanks for their service. All those who wish to express their appreciation may manifest it by the uplifted hand.”', { indent: true });
+  P('Sustainings:', '“We have called the following individuals and ask that they stand and remain standing until vote has been taken: ' + (sus.length ? list(sus) : blank) + '. We propose that they be sustained. Those in favor may manifest it by the uplifted hand.” [Wait for vote]. “Those opposed, if any, may manifest it.” [Wait for vote]. “Thank you. Please be seated.”', { indent: true });
+  var nm = String(day.newMembers || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+  P('Present Names of New Ward Members (see membership record printout):', '“We have received the membership records for the following individuals, and would ask that they stand as their name is called: ' + (nm.length ? nm.join('; ') : blank) + '. All those who can accept these members in full fellowship in the ward, please show it by the uplifted hand.”', { indent: true });
+  var pr = String(day.priesthood || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+  var ordain = function (who, office) {
+    office = String(office || 'deacon').toLowerCase().trim();
+    var tail = ' Those in favor may show it by the uplifted hand. [Pause briefly.] Those opposed, if any, may also show it. [Pause briefly.]”';
+    if (/elder/.test(office)) return '“We propose that ' + who + ' receive the Melchizedek Priesthood and be ordained an elder.' + tail;
+    if (/deacon/.test(office)) return '“We propose that ' + who + ' receive the Aaronic Priesthood and be ordained a deacon.' + tail;
+    return '“We propose that ' + who + ' be ordained ' + (/^[aeiou]/.test(office) ? 'an ' : 'a ') + office + ' in the Aaronic Priesthood.' + tail;
+  };
+  if (pr.length) pr.forEach(function (l, i) { var parts = l.split('|'), who = parts[0].trim(); P(i ? '' : 'Priesthood sustaining:', 'We ask that ' + who + ' stand. ' + ordain(who, parts[1]), { indent: true }); });
+  else P('Priesthood sustaining:', 'We ask that brother ' + blank + ' stand. ' + ordain('[name]', 'deacon'), { indent: true });
+  P('Bishop’s Items:', day.bishopItems || '');
+  P('Other (baby blessings / confirmations):', String(day.other || '').split('\n').filter(Boolean).join('; '));
+  if (day.notes) P('Notes:', day.notes);
+  P('Sacrament Hymn:', v(day.sacramentHymn));
+  P('', 'Administration of the Sacrament', { center: true, bold: true });
+  P('', '(REMEMBER TO UNMUTE ZOOM)', { center: true, bold: true });
+  P('', '“We thank you for your reverence during the sacrament.” Present Sacrament Program', { center: true });
+  P('The balance of the program will go as follows:', '');
+  if (a.fast) P('', 'Bearing of testimonies.', { indent: true });
+  else if (day.programNotes) P('', day.programNotes, { indent: true });
+  else if (!a.talks.length) P('', '1. ' + blank, { indent: true });
+  else {
+    var half = Math.ceil(a.talks.length / 2), k = 1;
+    var sp = function (t) { P('', (k++) + '. ' + t.speaker + (t.topic ? ' — ' + t.topic : '') + (t.minutes ? ' (' + t.minutes + ' min)' : ''), { indent: true }); };
+    a.talks.slice(0, half).forEach(sp);
+    if (day.intermediate) P('', (k++) + '. ' + (a.talks.length > 1 ? 'Intermediate hymn: ' : 'Musical number: ') + day.intermediate, { indent: true });
+    a.talks.slice(half).forEach(sp);
+  }
+  P('Closing Hymn:', v(day.closingHymn) + '     Benediction: ' + v(day.benediction));
+  doc.saveAndClose();
+  var file = DriveApp.getFileById(doc.getId()); file.setDescription(TAG); file.moveTo(folder);
+  return { url: doc.getUrl(), name: title, folder: folder.getName() };
 }
