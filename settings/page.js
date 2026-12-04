@@ -102,6 +102,28 @@
             { k: 'ymTime', label: 'Start time', type: 'time', half: true },
             { k: 'ymLength', label: 'Minutes', type: 'select', options: ['45', '60', '75', '90', '120'], half: true },
             { k: 'ymLocation', label: 'Usual place' }]);
+        }),
+        section('Ward activities sign-in', d.actPassSet ? 'On: RS and EQ presidents sign in with the activities passcode' : 'Not set: only the bishopric can add activities', function () {
+          App.form({
+            title: 'Activities passcode', value: {},
+            fields: [{ k: 'code', label: 'New activities passcode', ph: d.actPassSet ? 'Leave blank to turn it off' : 'At least 6 characters',
+              hint: 'Give this to the Relief Society and Elders Quorum presidents. It only opens Ward Activities: they can\'t see callings, talks, appointments or anything else. Change it any time to lock out an old one.' }],
+            saveText: 'Save passcode',
+            onSave: function (o) {
+              App.call('setActivityPasscode', o.code).then(function (on) { App.data().actPassSet = on; App.paint(); App.toast(on ? 'Activities passcode saved' : 'Activities sign-in turned off'); })
+                .catch(function (e) { App.toast(e.message, true); });
+            }
+          });
+        }),
+        section('Ward activities calendar', d.actCal ? d.actCal.name + ' (separate from the bishopric calendar)' : 'Tap to make it', function () {
+          App.call('activityCalendar').then(function (c) {
+            App.data().actCal = c; App.paint();
+            App.sheet('Ward activities calendar', h('div', { style: 'display:grid;gap:10px' },
+              h('p', { style: 'margin:0' }, 'Activities go on the "' + c.name + '" Google Calendar in the bishopric account, not on the bishopric calendar.'),
+              h('p', { class: 'muted', style: 'margin:0;font-size:.88rem' }, 'To let others see it: open Google Calendar as ifgrandviewbishopric@gmail.com, then Settings › ' + c.name + ' › Share with specific people (or Make available to public). Then send them the link below.'),
+              h('div', { class: 'field' }, h('label', null, 'Calendar ID'), h('input', { class: 'in', readonly: true, value: c.id, onclick: function (e) { e.target.select(); } }))),
+              function (close) { return [h('a', { class: 'btn', href: c.addLink, target: '_blank', rel: 'noopener' }, 'Add-to-calendar link'), h('button', { class: 'btn primary', onclick: close }, 'Done')]; });
+          }).catch(function (e) { App.toast(e.message, true); });
         })),
 
       h('div', { class: 'hd' }, h('h2', null, 'Templates')),
