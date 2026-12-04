@@ -108,3 +108,4 @@ body.kb-open .bnav{display:none}
   .bnav,.noprint,header.top,.sheet-bg,.toast{display:none!important}
   main{padding:0;max-width:none}
 }
+.mail.letter{white-space:normal;background:#fff;color:#222;max-height:55vh;overflow:auto}
