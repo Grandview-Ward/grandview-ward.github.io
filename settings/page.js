@@ -82,6 +82,11 @@
             { k: 'speakerAlerts', label: 'Weekly email reminders', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
             { k: 'speakerAlertWeeks', label: 'Look ahead', type: 'select', options: [{ v: '2', t: '2 weeks' }, { v: '3', t: '3 weeks' }, { v: '4', t: '4 weeks' }, { v: '5', t: '5 weeks' }], hint: 'Goes to the person over that month (Conducting rotation), at the email in Bishopric & clerks.' }]);
         }),
+        section('Executive secretary', 'Prayer repeat warning: ' + (s.prayerMonths || 6) + ' months \u00b7 training email ' + (s.trainingEmail === 'off' ? 'off' : 'on the 1st of the month'), function () {
+          editSettings(s, 'Executive secretary', [
+            { k: 'prayerMonths', label: 'Warn if someone prayed in sacrament meeting within', type: 'select', options: [{ v: '3', t: '3 months' }, { v: '6', t: '6 months' }, { v: '9', t: '9 months' }, { v: '12', t: '12 months' }] },
+            { k: 'trainingEmail', label: 'Monthly Protecting Children and Youth email', type: 'select', options: [{ v: 'on', t: 'On (1st of the month)' }, { v: 'off', t: 'Off' }], hint: 'Goes to whoever has the role \u201cExecutive Secretary\u201d in Bishopric & clerks.' }]);
+        }),
         section('Check speaker reminders now', 'See who would get one, and send if you want', function () {
           App.call('speakerAlerts', false).then(function (list) {
             var todo = list.filter(function (r) { return r.sundays.length; });
