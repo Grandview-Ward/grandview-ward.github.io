@@ -59,7 +59,7 @@
         { k: 'order', label: 'Order', type: 'select', options: ['1', '2', '3', '4', '5', '6'], half: true },
         { k: 'email', label: 'Email (to send the invite from Talks)', type: 'email', inputmode: 'email' }
       ],
-      onSave: function (o) { o.date = sel; App.save('talks', o).then(function () { App.toast('Speaker saved'); }); },
+      onSave: function (o) { o.date = sel; App.checkSpeaker(d, o).then(function (ok) { if (ok) App.save('talks', o).then(function () { App.toast('Speaker saved'); }); }); },
       onDelete: function () { App.remove('talks', t.id); }
     });
   }
@@ -144,6 +144,7 @@
           h('button', { class: 'chip', onclick: function () { shift(1); }, 'aria-label': 'Next Sunday' }, '›'),
           sel !== App.nextSunday() ? h('button', { class: 'chip', onclick: function () { sel = App.nextSunday(); App.paint(); } }, 'This Sunday') : null),
         h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: function () { window.print(); } }, 'Print'),
+          h('button', { class: 'btn', onclick: function (e) { var b = e.target; b.disabled = true; b.textContent = 'Saving\u2026'; App.call('archiveAgenda', sel).then(function (r) { App.toast('Saved \u201c' + r.name + '\u201d to Drive \u203a ' + r.folder); window.open(r.url, '_blank', 'noopener'); }).catch(function (x) { App.toast(x.message, true); }).then(function () { b.disabled = false; b.textContent = 'Save to Drive'; }); } }, 'Save to Drive'),
           h('button', { class: 'btn primary', onclick: function () { edit(day, d); } }, 'Fill in agenda'))),
       agenda,
       h('div', { class: 'card noprint' },
