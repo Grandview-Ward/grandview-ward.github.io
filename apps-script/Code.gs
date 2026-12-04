@@ -16,7 +16,7 @@ var TABLES = {
   callings:   ['id', 'kind', 'person', 'calling', 'org', 'status', 'assigned', 'sustainDate', 'notes', 'updated', 'by'],
   topics:     ['id', 'date', 'topic', 'notes', 'updated', 'by', 'kind', 's1', 's2', 'both', 'refs', 'youthTopic', 'youthName'],
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
-  sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by', 'musicFrom'],
+  sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
@@ -82,8 +82,6 @@ var DEFAULT_SETTINGS = {
   spokeMonths: '8',
   speakerAlerts: 'on',
   speakerAlertWeeks: '3',
-  hymnEmail: 'sarahpolatis@gmail.com', // music coordinator: her emails fill in the hymns on the Sunday agendas
-  hymnImport: 'on',
   inviteSubject: 'Sacrament meeting talk on {date}',
   inviteBody:
     'Dear {name},\n\n' +
@@ -354,9 +352,6 @@ var API = {
 
   /** Makes the ward activities Google Calendar if it isn't there yet and returns its details. */
   activityCalendar: function (who) { actCal_(); return actCalInfo_(); },
-
-  /** Reads new hymn emails from the music coordinator now (it also runs on its own every few hours). */
-  importHymns: function (who) { return importHymnEmails_(); },
 
   testEmail: function (who) {
     var me = Session.getEffectiveUser().getEmail();
@@ -695,156 +690,12 @@ function setup() {
   ScriptApp.newTrigger('sundayArchive').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).create();
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'weeklySpeakerAlerts') ScriptApp.deleteTrigger(tr); });
   ScriptApp.newTrigger('weeklySpeakerAlerts').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
-  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'checkHymnEmails') ScriptApp.deleteTrigger(tr); });
-  ScriptApp.newTrigger('checkHymnEmails').timeBased().everyHours(4).create();
   CalendarApp.getDefaultCalendar(); GmailApp.getAliases(); DriveApp.getRootFolder(); // ask for permissions now
   actCal_(); // the separate ward activities calendar
   if (!PropertiesService.getScriptProperties().getProperty('PASSCODE')) {
     console.warn('Remember to add a PASSCODE in Project Settings > Script Properties before using the app.');
   }
   console.log('Setup done. Now Deploy > New deployment > Web app.');
-}
-
-/* ------------------------------------------------------------------ hymns from the music coordinator's email */
-
-/** Runs every few hours (setup() adds the trigger). */
-function checkHymnEmails() {
-  try { importHymnEmails_(); } catch (err) { console.error('Hymn emails: ' + err); }
-}
-
-var MONTHS_ = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-
-/** Reads new emails from the music coordinator and fills in each Sunday's hymns, organist and chorister.
- *  Only her emails are read. Anything someone typed into an agenda by hand is never overwritten;
- *  a newer email from her does update what an earlier one of hers filled in. */
-function importHymnEmails_() {
-  var s = getSettings_();
-  var from = String(s.hymnEmail || '').trim().toLowerCase();
-  if (s.hymnImport === 'off' || !from) return { off: true, updated: [] };
-  var props = PropertiesService.getScriptProperties();
-  var seen = JSON.parse(props.getProperty('HYMN_MSGS') || '[]');
-  var updated = [], skipped = [], read = 0;
-  GmailApp.search('from:' + from + ' newer_than:60d', 0, 30).reverse().forEach(function (thread) {
-    thread.getMessages().forEach(function (msg) {
-      if (seen.indexOf(msg.getId()) >= 0) return;
-      if (String(msg.getFrom()).toLowerCase().indexOf(from) < 0) return; // replies from others in the thread are ignored
-      read++;
-      var text = stripQuoted_(msg.getPlainBody());
-      if (!/opening|sacrament|closing/i.test(text)) text += '\n' + imageText_(msg); // a picture of the schedule
-      parseHymns_(text, msg.getSubject(), msg.getDate()).forEach(function (h) {
-        var r = applyHymns_(h, msg.getDate());
-        if (r.changed.length) updated.push(h.date); else if (r.kept.length) skipped.push(h.date);
-      });
-      seen.push(msg.getId());
-    });
-  });
-  props.setProperty('HYMN_MSGS', JSON.stringify(seen.slice(-300)));
-  return { read: read, updated: updated, kept: skipped };
-}
-
-/** Drops the quoted earlier email ("On ... wrote:" and "> " lines). */
-function stripQuoted_(body) {
-  var out = [];
-  var lines = String(body || '').split(/\r?\n/);
-  for (var i = 0; i < lines.length; i++) {
-    if (/^\s*On .{5,80}wrote:\s*$/.test(lines[i]) || /^\s*-+\s*Original Message/i.test(lines[i])) break;
-    if (/^\s*>/.test(lines[i])) continue;
-    out.push(lines[i]);
-  }
-  return out.join('\n');
-}
-
-/** Text from pictures in the email (Google turns the image into a Doc to read it). Needs the Drive API service. */
-function imageText_(msg) {
-  var text = [];
-  msg.getAttachments({ includeInlineImages: true }).forEach(function (a) {
-    if (!/^image\//.test(a.getContentType()) || a.getSize() < 5000) return;
-    try {
-      var f = Drive.Files.create({ name: 'hymns-ocr', mimeType: 'application/vnd.google-apps.document' }, a.copyBlob(), { ocrLanguage: 'en' });
-      text.push(DocumentApp.openById(f.id).getBody().getText());
-      Drive.Files.remove(f.id);
-    } catch (err) { console.error('Could not read the hymn picture: ' + err); }
-  });
-  return text.join('\n');
-}
-
-/** Pulls Sundays out of her email: date lines start a Sunday; "Opening:", "Sacrament:", "Intermediate Hymn:",
- *  "Musical #:", "Closing:", "Organ:", "Conducting:" lines fill it in (the value can be on the next line). */
-function parseHymns_(text, subject, sent) {
-  sent = sent || new Date();
-  var lines = String(text || '').replace(/ /g, ' ').split(/\r?\n/).map(function (l) { return l.replace(/\t+/g, '  ').trim(); });
-  var out = [], cur = null;
-  var dateRe = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?\b(.*)$/i;
-  var labels = [
-    [/^opening(?:\s+(?:hymn|song))?\s*[:\-]\s*(.*)$/i, 'openingHymn'],
-    [/^sacrament(?:\s+(?:hymn|song))?\s*[:\-]\s*(.*)$/i, 'sacramentHymn'],
-    [/^(?:intermediate|rest)(?:\s+(?:hymn|song))?\s*[:\-]\s*(.*)$/i, 'intermediate'],
-    [/^musical(?:\s*(?:#|no\.?|number))?\s*[:\-]\s*(.*)$/i, 'musical'],
-    [/^closing(?:\s+(?:hymn|song))?\s*[:\-]\s*(.*)$/i, 'closingHymn'],
-    [/^(?:organ|organist|pianist|piano)\s*[:\-]\s*(.*)$/i, 'organist'],
-    [/^(?:conducting|conductor|chorister|music director|director)\s*[:\-]\s*(.*)$/i, 'chorister']
-  ];
-  var labelOf = function (l) { for (var i = 0; i < labels.length; i++) { var m = labels[i][0].exec(l); if (m) return { k: labels[i][1], v: m[1].trim() }; } return null; };
-  var yearFor = function (mo) { var y = sent.getFullYear(); if (mo < sent.getMonth() - 5) y++; return y; };
-  var iso = function (y, mo, d) { return y + '-' + (mo < 9 ? '0' : '') + (mo + 1) + '-' + (d < 10 ? '0' : '') + d; };
-  var names = function (l, h) { var m = /\b([A-Z][a-z]+)\s*\/\s*([A-Z][a-z]+)\b(?!\s*\/)/.exec(l); if (m && !h.organist) { h.organist = m[1]; h.chorister = m[2]; } };
-  for (var i = 0; i < lines.length; i++) {
-    var l = lines[i]; if (!l) continue;
-    var dm = dateRe.exec(l);
-    if (dm) {
-      var mo = MONTHS_.indexOf(dm[1].toLowerCase().slice(0, 3));
-      var y = dm[3] ? Number(dm[3]) : yearFor(mo);
-      cur = { date: iso(y, mo, Number(dm[2])) }; out.push(cur);
-      names(dm[4] || '', cur);
-      continue;
-    }
-    var lab = labelOf(l);
-    if (!lab) { if (cur) names(l, cur); continue; }
-    if (!cur) { cur = { date: '' }; out.push(cur); }
-    var v = lab.v;
-    if (!v) { // value on the next line
-      for (var j = i + 1; j < lines.length; j++) { if (!lines[j]) continue; if (!labelOf(lines[j]) && !dateRe.test(lines[j])) { v = lines[j]; i = j; } break; }
-    }
-    v = v.replace(/^#\s*/, '').replace(/\s{2,}/g, ' ').replace(/[“”]/g, '"').replace(/"\s+/g, '"').trim();
-    if (!v) continue;
-    if (lab.k === 'musical') cur.intermediate = 'Musical number: ' + v; else cur[lab.k] = v;
-  }
-  // a note without a date (like "Dec Fast Sunday"): use the subject, or else the next Sunday
-  out.forEach(function (h) {
-    if (h.date) return;
-    var sm = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.exec(subject || '');
-    var day = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate());
-    if (sm) {
-      var mo = MONTHS_.indexOf(sm[1].toLowerCase().slice(0, 3));
-      var first = new Date(yearFor(mo), mo, 1); while (first.getDay() !== 0) first.setDate(first.getDate() + 1);
-      if (/fast/i.test(subject) || first >= day) day = first;
-    }
-    while (day.getDay() !== 0) day.setDate(day.getDate() + 1);
-    h.date = iso(day.getFullYear(), day.getMonth(), day.getDate());
-  });
-  return out.filter(function (h) { return h.openingHymn || h.sacramentHymn || h.closingHymn || h.intermediate; });
-}
-
-var HYMN_FIELDS_ = ['openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'organist', 'chorister'];
-
-/** Fills one Sunday. Blank fields and fields her earlier emails filled are updated; hand-typed hymns are kept. */
-function applyHymns_(h, sent) {
-  var day = rows_('sundays').filter(function (r) { return r.date === h.date; })[0] || { id: h.date, date: h.date };
-  var mine = {}; try { mine = JSON.parse(day.musicFrom || '{}'); } catch (e) { mine = {}; }
-  var changed = [], kept = [];
-  HYMN_FIELDS_.forEach(function (k) {
-    if (!h[k]) return;
-    var always = k === 'organist' || k === 'chorister'; // the agenda form pre-fills last week's names, so hers win
-    if (!day[k] || mine[k] === day[k] || always) { if (day[k] !== h[k]) changed.push(k); day[k] = h[k]; mine[k] = h[k]; }
-    else if (day[k] !== h[k]) kept.push(k);
-  });
-  if (changed.length) {
-    day.musicFrom = JSON.stringify(mine);
-    day.updated = new Date().toISOString(); day.by = 'Hymns email';
-    var lock = LockService.getScriptLock(); lock.waitLock(20000);
-    try { upsert_('sundays', clean_('sundays', day)); } finally { lock.releaseLock(); }
-  }
-  return { changed: changed, kept: kept };
 }
 
 /* ------------------------------------------------------------------ Sunday agenda archive */
