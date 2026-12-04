@@ -49,10 +49,11 @@
 
       h('div', { class: 'hd' }, h('h2', null, 'Ward & automation')),
       h('div', { class: 'rows' },
-        section('Ward info', [s.wardName, s.stakeName, s.meetingTime].filter(Boolean).join(' · '), function () {
+        section('Ward info', [s.wardName, s.stakeName, s.meetingTime, s.meetingTimeNew && s.meetingTimeFrom ? s.meetingTimeNew + ' from ' + App.fmt(s.meetingTimeFrom) : ''].filter(Boolean).join(' · '), function () {
           editSettings(s, 'Ward info', [
             { k: 'wardName', label: 'Ward name' }, { k: 'stakeName', label: 'Stake' },
-            { k: 'meetingTime', label: 'Sacrament meeting time', ph: '9:00 AM', half: true }, { k: 'address', label: 'Building address', half: true }]);
+            { k: 'meetingTime', label: 'Sacrament meeting time', ph: '9:00 AM', half: true }, { k: 'address', label: 'Building address', half: true },
+            { k: 'meetingTimeNew', label: 'New meeting time', ph: '12:00 PM', half: true }, { k: 'meetingTimeFrom', label: 'Starting', type: 'date', half: true, hint: 'Talk letters use the new time for Sundays from this date on.' }]);
         }),
         section('Automatic talk reminders', +s.reminderDays ? s.reminderDays + ' days before the talk, every morning at 8' : 'Off', function () {
           editSettings(s, 'Automatic talk reminders', [{ k: 'reminderDays', label: 'Days before the talk', type: 'select', options: [{ v: '0', t: 'Off' }, '2', '3', '4', '5', '6', '7', '10'], hint: 'Only speakers who were sent an invite get a reminder, and only once.' }]);
@@ -128,8 +129,10 @@
 
       h('div', { class: 'hd' }, h('h2', null, 'Templates')),
       h('div', { class: 'rows' },
-        section('Talk invite email', s.inviteSubject, function () {
-          editSettings(s, 'Talk invite email', [{ k: 'inviteSubject', label: 'Subject' }, { k: 'inviteBody', label: 'Message', type: 'textarea', rows: 12, hint: VARS }]);
+        section('Talk assignment letter', s.letterSubject, function () {
+          editSettings(s, 'Talk assignment letter', [{ k: 'letterSubject', label: 'Email subject' },
+            { k: 'letterBody', label: 'Letter', type: 'textarea', rows: 18,
+              hint: 'Fills in {fullname}, {name}, {date}, {time}, {topic}, {length}, {notes}, {endFrom}, {endBy}, {ward}. Put {speakers} on its own line for the list of speakers that day. A line starting with # is the title, ## a heading, * a bullet, > a quote; **words** are bold.' }]);
         }),
         section('Talk reminder email', s.reminderSubject, function () {
           editSettings(s, 'Talk reminder email', [{ k: 'reminderSubject', label: 'Subject' }, { k: 'reminderBody', label: 'Message', type: 'textarea', rows: 12, hint: VARS }]);
