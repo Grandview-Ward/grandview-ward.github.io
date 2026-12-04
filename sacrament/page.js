@@ -11,6 +11,12 @@
   function bishop() { return App.people(/^bishop$/i)[0] || ''; }
   function last(d, k) { var x = (d.sundays || []).filter(function (s) { return s.date < sel && s[k]; }).sort(App.by('date', true))[0]; return x ? x[k] : ''; }
 
+  /* Baby blessings and confirmations entered by the executive secretary for this Sunday. */
+  function ordLines(d, date) {
+    return (d.ordinances || []).filter(function (o) { return o.date === date && /blessing|confirmation/i.test(o.kind || '') && !/cancel/i.test(o.status || ''); })
+      .map(function (o) { return (/blessing/i.test(o.kind) ? 'Baby blessing: ' : 'Confirmation: ') + o.person + (o.performer ? ', by ' + o.performer : ''); }).join('\n');
+  }
+
   function edit(day, d) {
     var names = function () { return App.people(); };
     App.form({
@@ -19,6 +25,7 @@
         fast: App.fast(d, sel) ? 'yes' : '',
         conducting: day.conducting || App.conducting(d, sel),
         presiding: day.presiding || bishop(),
+        other: day.other || ordLines(d, sel),
         organist: day.organist || last(d, 'organist'),
         chorister: day.chorister || last(d, 'chorister')
       }),
@@ -97,7 +104,7 @@
     var calls = (d.callings || []).filter(function (c) { return c.sustainDate === sel && !/declined/i.test(c.status || ''); });
     var rel = calls.filter(function (c) { return c.kind === 'Release'; }), sus = calls.filter(function (c) { return c.kind !== 'Release'; });
     var list = function (a) { return a.map(function (c) { return c.person + ' (' + c.calling + ')'; }).join('; '); };
-    var newMem = lines(day.newMembers), pr = lines(day.priesthood), other = lines(day.other), half = Math.ceil(talks.length / 2);
+    var newMem = lines(day.newMembers), pr = lines(day.priesthood), other = lines(day.other || ordLines(d, sel)), half = Math.ceil(talks.length / 2);
     var presiding = day.presiding || bishop();
 
     var agenda = h('div', { class: 'card agenda' },
