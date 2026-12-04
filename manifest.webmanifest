@@ -1,0 +1,10 @@
+{
+  "name": "Grandview Ward Bishopric",
+  "short_name": "Grandview",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f3f6",
+  "theme_color": "#101826",
+  "icons": [{ "src": "assets/icon.png", "sizes": "512x512", "type": "image/png" }]
+}
