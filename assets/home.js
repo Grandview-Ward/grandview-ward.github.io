@@ -5,7 +5,10 @@
     ['callings', 'Callings', 'Calls & releases'],
     ['sacrament', 'Sacrament', 'Program & print'],
     ['talks', 'Talks', 'Topics & invites'],
-    ['interviews', 'Interviews', 'Schedule'],
+    ['interviews', 'Appointments', 'Bishop\'s nights'],
+    ['visits', 'Visits', 'Who to visit'],
+    ['youngmen', 'Young Men', 'Tuesday activities'],
+    ['calendar', 'Calendar', 'Google Calendar'],
     ['agenda', 'Agenda', 'Meetings & to-dos'],
     ['settings', 'Settings', 'Bishopric & email']
   ];
@@ -40,7 +43,13 @@
     var acts = (d.actions || []).filter(function (a) { return a.done !== 'yes' && ((a.owner || '').toLowerCase() === me || (a.due && App.daysUntil(a.due) < 0)); });
     if (acts.length) att.push(['agenda/', acts.length + ' action item' + (acts.length > 1 ? 's' : '') + ' for you or overdue', acts.slice(0, 3).map(function (a) { return a.task; }).join(' · ')]);
     var iv = (d.interviews || []).filter(function (i) { var n = App.daysUntil(i.date); return n !== null && n >= 0 && n <= 7 && !/cancel|done|no show/i.test(i.status || ''); });
-    if (iv.length) att.push(['interviews/', iv.length + ' interview' + (iv.length > 1 ? 's' : '') + ' in the next 7 days', iv.slice(0, 3).map(function (i) { return i.person; }).join(', ')]);
+    if (iv.length) att.push(['interviews/', iv.length + ' appointment' + (iv.length > 1 ? 's' : '') + ' in the next 7 days', iv.slice(0, 3).map(function (i) { return i.person; }).join(', ')]);
+    var vs = (d.visits || []).filter(function (v) { var n = App.daysUntil(v.date); return n !== null && n >= 0 && n <= 7 && !/cancel|done/i.test(v.status || ''); });
+    if (vs.length) att.push(['visits/', vs.length + ' visit' + (vs.length > 1 ? 's' : '') + ' planned this week', vs.slice(0, 3).map(function (v) { return v.family; }).join(', ')]);
+    var s = d.settings || {};
+    App.days(2, 2).forEach(function (t) {
+      if (!(d.youngmen || []).some(function (y) { return y.date === t && !/cancel/i.test(y.status || ''); })) att.push(['youngmen/', 'No Young Men activity planned for ' + App.fmt(t), 'Young Men']);
+    });
 
     return [
       App.header('', '', { back: false }),
