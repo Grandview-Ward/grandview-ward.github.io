@@ -44,7 +44,6 @@
         { k: 'announcements', label: 'Announcements', type: 'textarea', rows: 2 },
         { k: 'notes', label: 'Notes for the conductor', type: 'textarea', rows: 2 }
       ],
-      extra: day.musicFrom && day.musicFrom !== '{}' ? h('div', { class: 'hint' }, 'The hymns, organist and chorister came from Sarah\u2019s hymn email. Anything you change here stays as you typed it.') : null,
       onSave: function (o) { o.date = sel; o.fast = o.fast === 'yes' ? 'yes' : 'no'; App.save('sundays', o).then(function () { App.toast('Agenda saved'); }); }
     });
   }
