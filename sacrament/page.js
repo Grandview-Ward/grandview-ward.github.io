@@ -9,7 +9,7 @@
   function edit(day, d) {
     var names = function () { return App.people(); };
     App.form({
-      title: 'Program · ' + App.fmt(sel), value: Object.assign({}, day, { fast: App.fast(d, sel) ? 'yes' : '' }),
+      title: 'Program · ' + App.fmt(sel), value: Object.assign({}, day, { fast: App.fast(d, sel) ? 'yes' : '', conducting: day.conducting || App.conducting(d, sel) }),
       fields: [
         { k: 'fast', label: 'Fast & testimony meeting (first Sundays are checked automatically)', type: 'checkbox' },
         { k: 'presiding', label: 'Presiding', list: names, half: true },
@@ -43,7 +43,7 @@
 
     var program = h('div', { class: 'card program' },
       h('div', { class: 'ptitle' }, h('h3', null, (s.wardName || 'Ward') + ' Sacrament Meeting'), h('div', { class: 'muted' }, App.fmt(sel, true) + (s.meetingTime ? ' · ' + s.meetingTime : ''))),
-      line('Presiding', day.presiding), line('Conducting', day.conducting), line('Organist', day.organist), line('Chorister', day.chorister),
+      line('Presiding', day.presiding), line('Conducting', App.conducting(d, sel)), line('Organist', day.organist), line('Chorister', day.chorister),
       day.announcements ? h('div', { class: 'pl block' }, h('span', null, 'Announcements'), h('div', null, day.announcements)) : null,
       line('Opening hymn', day.openingHymn), line('Invocation', day.invocation),
       calls.length ? h('div', { class: 'pl block' }, h('span', null, 'Ward business'),
