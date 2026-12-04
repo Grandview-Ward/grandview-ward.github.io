@@ -109,3 +109,4 @@ body.kb-open .bnav{display:none}
   main{padding:0;max-width:none}
 }
 .mail.letter{white-space:normal;background:#fff;color:#222;max-height:55vh;overflow:auto}
+.mail.letter h1,.mail.letter p,.mail.letter li{font-family:inherit;text-transform:none;letter-spacing:normal;color:#000}
