@@ -18,9 +18,11 @@
         { k: 'email', label: 'Email', type: 'email', ph: 'name@example.com', inputmode: 'email' },
         { k: 'topic', label: 'Topic', list: function () { return (d.topics || []).map(function (x) { return x.topic; }); }, hint: 'Pick from your topic list or type one.' },
         { k: 'minutes', label: 'Minutes', type: 'number', inputmode: 'numeric', half: true },
+        { k: 'youth', label: 'Youth speaker (about 5 minutes, a short talk or testimony)', type: 'checkbox' },
         { k: 'notes', label: 'Notes for the speaker (included in the email)', type: 'textarea', rows: 3, ph: 'e.g. Please use Elder ___\'s October 2026 talk' }
       ],
       onSave: function (o) {
+        if (o.youth === 'yes' && (!t.minutes || t.minutes === o.minutes) && (+o.minutes || 0) > 5) o.minutes = '5';
         App.checkSpeaker(d, o).then(function (ok) {
           if (!ok) return;
           App.save('talks', o).then(function (s) {
@@ -36,14 +38,16 @@
     var w = which === 'reminder' ? 'reminder' : 'invite';
     App.call('previewTalk', t.id, w).then(function (m) {
       var gmail = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(m.to) + '&su=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body);
-      App.sheet(w === 'invite' ? 'Send talk invite' : 'Send reminder',
+      App.sheet(w === 'invite' ? 'Send talk assignment' : 'Send reminder',
         h('div', { style: 'display:grid;gap:8px' },
           h('div', { class: 'kv' }, h('span', null, 'To'), h('b', null, m.to || 'No email yet'), h('span', null, 'Subject'), h('b', null, m.subject)),
-          h('div', { class: 'mail' }, m.body),
-          h('p', { class: 'muted', style: 'margin:0;font-size:.84rem' }, 'Sends from the bishopric Gmail. To change the wording for everyone, edit the email template in Settings.')),
+          m.html ? h('div', { class: 'mail letter', html: m.html }) : h('div', { class: 'mail' }, m.body),
+          h('p', { class: 'muted', style: 'margin:0;font-size:.84rem' }, w === 'invite'
+            ? 'Sends from the bishopric Gmail, with the letter in the email and attached as a PDF. To change the wording for everyone, edit "Talk assignment letter" in Settings.'
+            : 'Sends from the bishopric Gmail. To change the wording for everyone, edit the reminder in Settings.')),
         function (close) {
           return [
-            h('a', { class: 'btn left', href: gmail, target: '_blank', rel: 'noopener' }, 'Edit in Gmail'),
+            w === 'invite' ? h('button', { class: 'btn left', onclick: function () { pdf(t); } }, 'PDF') : h('a', { class: 'btn left', href: gmail, target: '_blank', rel: 'noopener' }, 'Edit in Gmail'),
             h('button', { class: 'btn', onclick: close }, 'Cancel'),
             h('button', { class: 'btn primary', disabled: !m.to, onclick: function (e) {
               e.target.disabled = true; e.target.textContent = 'Sending…';
@@ -54,6 +58,18 @@
             } }, 'Send')
           ];
         });
+    }).catch(function (e) { App.toast(e.message, true); });
+  }
+
+  /** Downloads the talk assignment letter as a PDF (to print or text to someone). */
+  function pdf(t) {
+    App.toast('Making the PDF…');
+    App.call('talkLetter', t.id).then(function (f) {
+      var bin = atob(f.data), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      var a = document.createElement('a'); a.href = url; a.download = f.filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }).catch(function (e) { App.toast(e.message, true); });
   }
 
@@ -154,8 +170,8 @@
         out.push(h('div', { class: 'grp' }, App.fmt(date) + (App.fast(d, date) ? ' · Fast & testimony meeting' : topic ? ' · ' + topic : '')));
         out.push(h('div', { class: 'rows' }, list.map(function (t) {
           return h('div', { class: 'row', onclick: function () { edit(t, d); } },
-            h('div', { class: 'rt' }, h('b', null, t.speaker, ' ', status(t)), h('small', null, [t.topic || 'No topic', (t.minutes || '?') + ' min', t.email || 'no email'].join(' · '))),
-            !t.sentAt ? h('button', { class: 'btn sm primary', onclick: function (e) { e.stopPropagation(); send(t, 'invite'); } }, 'Invite')
+            h('div', { class: 'rt' }, h('b', null, t.speaker, ' ', status(t)), h('small', null, [t.youth === 'yes' ? 'Youth' : '', t.topic || 'No topic', (t.minutes || '?') + ' min', t.email || 'no email'].filter(Boolean).join(' · '))),
+            !t.sentAt ? h('button', { class: 'btn sm primary', onclick: function (e) { e.stopPropagation(); send(t, 'invite'); } }, 'Send letter')
               : h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); send(t, 'reminder'); } }, t.remindedAt ? 'Remind again' : 'Remind'));
         }), h('button', { class: 'row', onclick: function () { edit({ date: date }, d); } }, h('div', { class: 'rt' }, h('small', null, '+ Add speaker for ' + App.fmt(date))))));
       });
