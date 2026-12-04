@@ -10,7 +10,7 @@
     t = t || {};
     if (!t.id && t.date && !t.topic) t.topic = topicFor(d, t.date);
     App.form({
-      title: t.id ? 'Talk assignment' : 'Add speaker', value: Object.assign({ minutes: '10' }, t),
+      title: t.id ? 'Talk assignment' : 'Add speaker', value: Object.assign({ minutes: '13' }, t),
       fields: [
         { k: 'date', label: 'Sunday', type: 'date', required: true, half: true },
         { k: 'order', label: 'Order', type: 'select', options: ['1', '2', '3', '4', '5'], def: String(((d.talks || []).filter(function (x) { return x.date === t.date; }).length || 0) + 1), half: true },
