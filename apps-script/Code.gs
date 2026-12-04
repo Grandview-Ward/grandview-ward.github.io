@@ -22,8 +22,14 @@ var TABLES = {
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
   visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
-  youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by']
+  youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by'],
+  activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by']
 };
+
+/* Ward activities (Relief Society, Elders Quorum, etc.) go on their own Google Calendar, not the bishopric one.
+   Auxiliary presidents sign in with ACTIVITY_PASSCODE and can only see and edit this list. */
+var ACT_CAL_NAME = 'Grandview Ward Activities';
+var ACT_ORGS = ['Relief Society', 'Elders Quorum', 'Ward', 'Primary', 'Young Women', 'Young Men', 'Sunday School', 'Other'];
 
 /* Lists whose items also go on the bishopric Google Calendar. */
 var CAL_KINDS = { interviews: 1, visits: 1, youngmen: 1 };
@@ -85,7 +91,8 @@ function doPost(e) {
   catch (err) { return json_({ ok: false, error: 'Bad request' }); }
   try {
     var who = checkAuth_(req);
-    var fn = API[req.fn];
+    var fn = ROLE_ === 'activities' ? ACT_API[req.fn] : API[req.fn];
+    if (!fn && ROLE_ === 'activities' && API[req.fn]) return json_({ ok: false, error: 'This sign-in is only for ward activities.' });
     if (!fn) return json_({ ok: false, error: 'Unknown action: ' + req.fn });
     var data = fn.apply(null, [who].concat(req.args || []));
     return json_({ ok: true, data: data });
@@ -105,24 +112,42 @@ function checkAuth_(req) {
   var props = PropertiesService.getScriptProperties();
   var pass = props.getProperty('PASSCODE');
   if (!pass) throw new Error('AUTH:The app isn\'t set up yet: add a PASSCODE in Apps Script > Project Settings > Script Properties.');
+  var actPass = props.getProperty('ACTIVITY_PASSCODE');
   var cache = CacheService.getScriptCache();
   var fails = Number(cache.get('fails') || 0);
   if (fails >= 10) throw new Error('AUTH:Too many wrong passcodes. Wait 10 minutes and try again.');
-  if (String(req.pass || '') !== pass) {
+  var given = String(req.pass || '');
+  var role = given === pass ? 'bishopric' : (actPass && given === actPass ? 'activities' : '');
+  if (!role) {
     cache.put('fails', String(fails + 1), 600);
     throw new Error('AUTH:Wrong passcode.');
   }
   var user = String(req.user || '').trim().slice(0, 60);
   if (!user) throw new Error('AUTH:Enter your name.');
+  ROLE_ = role;
   return user;
 }
+
+var ROLE_ = '';
+
+/* What someone signed in with the activities passcode may do: see and edit ward activities, nothing else. */
+var ACT_API = {
+  all: function (who) {
+    var s = getSettings_();
+    return { role: 'activities', me: who, today: today_(), activities: rows_('activities'), orgs: ACT_ORGS,
+      settings: { wardName: s.wardName, stakeName: s.stakeName }, actCal: actCalInfo_() };
+  },
+  save: function (who, kind, obj) { if (kind !== 'activities') throw new Error('You can only edit ward activities.'); return API.save(who, kind, obj); },
+  remove: function (who, kind, id) { if (kind !== 'activities') throw new Error('You can only edit ward activities.'); return API.remove(who, kind, id); }
+};
 
 /* ------------------------------------------------------------------ API */
 
 var API = {
   /** Everything the app needs in one call (the data is small). */
   all: function (who) {
-    var out = { settings: getSettings_(), me: who, today: today_() };
+    var out = { settings: getSettings_(), me: who, today: today_(), role: 'bishopric', orgs: ACT_ORGS, actCal: actCalInfo_(),
+      actPassSet: !!PropertiesService.getScriptProperties().getProperty('ACTIVITY_PASSCODE') };
     Object.keys(TABLES).forEach(function (t) { out[t] = rows_(t); });
     return out;
   },
@@ -135,6 +160,7 @@ var API = {
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       if (CAL_KINDS[kind]) obj = syncCalendar_(kind, obj);
+      if (kind === 'activities') obj = syncActivity_(obj);
       if (kind === 'sundays') obj.id = obj.date;
       if (!obj.id) obj.id = Utilities.getUuid().slice(0, 8);
       upsert_(kind, obj);
@@ -146,9 +172,9 @@ var API = {
     if (!TABLES[kind]) throw new Error('Unknown list: ' + kind);
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      if (CAL_KINDS[kind]) {
+      if (CAL_KINDS[kind] || kind === 'activities') {
         var it = rows_(kind).filter(function (r) { return r.id === id; })[0];
-        if (it && it.eventId) deleteEvent_(it.eventId);
+        if (it && it.eventId) deleteEvent_(it.eventId, kind === 'activities' ? actCal_() : null);
       }
       if (kind === 'meetings') { // its action items stay, unlinked
         rows_('actions').filter(function (a) { return a.meetingId === id; }).forEach(function (a) { a.meetingId = ''; upsert_('actions', a); });
@@ -208,12 +234,15 @@ var API = {
     var end = new Date(start.getTime() + Math.min(Number(days) || 42, 120) * 864e5);
     var linked = {};
     Object.keys(CAL_KINDS).forEach(function (k) { rows_(k).forEach(function (r) { if (r.eventId) linked[r.eventId] = k; }); });
-    return CalendarApp.getDefaultCalendar().getEvents(start, end).map(function (ev) {
-      var id = ev.getId(), all = ev.isAllDayEvent();
+    var evs = CalendarApp.getDefaultCalendar().getEvents(start, end).map(function (ev) { return [ev, linked[ev.getId()] || '']; });
+    var ac = actCal_(true);
+    if (ac) evs = evs.concat(ac.getEvents(start, end).map(function (ev) { return [ev, 'activities']; }));
+    return evs.map(function (pair) {
+      var ev = pair[0], id = ev.getId(), all = ev.isAllDayEvent();
       var s = all ? ev.getAllDayStartDate() : ev.getStartTime(), e = all ? ev.getAllDayEndDate() : ev.getEndTime();
       return {
         id: id, title: ev.getTitle(), location: ev.getLocation(), description: ev.getDescription(),
-        allDay: all, recurring: ev.isRecurringEvent(), app: linked[id] || '',
+        allDay: all, recurring: ev.isRecurringEvent(), app: pair[1],
         date: Utilities.formatDate(s, ZONE, 'yyyy-MM-dd'), time: all ? '' : Utilities.formatDate(s, ZONE, 'HH:mm'),
         endDate: Utilities.formatDate(all ? new Date(e.getTime() - 864e5) : e, ZONE, 'yyyy-MM-dd'), endTime: all ? '' : Utilities.formatDate(e, ZONE, 'HH:mm')
       };
@@ -226,7 +255,7 @@ var API = {
     if (!o.title) throw new Error('Give the event a title.');
     var cal = CalendarApp.getDefaultCalendar();
     var ev = o.id ? cal.getEventById(o.id) : null;
-    if (o.id && !ev) throw new Error('That event was not found. It may have been deleted in Google Calendar.');
+    if (o.id && !ev) throw new Error('That event was not found. It may have been deleted in Google Calendar, or it is a ward activity (edit those in Activities).');
     if (ev && ev.isRecurringEvent()) throw new Error('This is a repeating event. Change it in Google Calendar.');
     var opts = { location: o.location || '', description: o.description || '' };
     if (o.allDay === 'yes' || !o.time) {
@@ -272,6 +301,20 @@ var API = {
 
   /** Which bishopric members have Sundays without speakers in the next few weeks. send=true emails them now. */
   speakerAlerts: function (who, send) { return sendSpeakerAlerts_(!!send); },
+
+  /** Sets (or clears, with an empty value) the separate passcode for Relief Society / Elders Quorum presidents. */
+  setActivityPasscode: function (who, code) {
+    code = String(code || '').trim();
+    var props = PropertiesService.getScriptProperties();
+    if (!code) { props.deleteProperty('ACTIVITY_PASSCODE'); return false; }
+    if (code.length < 6) throw new Error('Use at least 6 characters.');
+    if (code === props.getProperty('PASSCODE')) throw new Error('Use a different passcode than the bishopric one.');
+    props.setProperty('ACTIVITY_PASSCODE', code);
+    return true;
+  },
+
+  /** Makes the ward activities Google Calendar if it isn't there yet and returns its details. */
+  activityCalendar: function (who) { actCal_(); return actCalInfo_(); },
 
   testEmail: function (who) {
     var me = Session.getEffectiveUser().getEmail();
@@ -366,9 +409,62 @@ function syncCalendar_(kind, it) {
   return it;
 }
 
-function deleteEvent_(eventId) {
-  try { var ev = CalendarApp.getDefaultCalendar().getEventById(eventId); if (ev) ev.deleteEvent(); }
+function deleteEvent_(eventId, cal) {
+  try { var ev = (cal || CalendarApp.getDefaultCalendar()).getEventById(eventId); if (ev) ev.deleteEvent(); }
   catch (err) { console.error('Calendar delete: ' + err); }
+}
+
+/** The separate ward activities calendar (made the first time it's needed). onlyIfMade: don't create it. */
+function actCal_(onlyIfMade) {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('ACT_CAL_ID');
+  var cal = id ? CalendarApp.getCalendarById(id) : null;
+  if (!cal) { var same = CalendarApp.getCalendarsByName(ACT_CAL_NAME); cal = same && same[0]; }
+  if (!cal && onlyIfMade) return null;
+  if (!cal) cal = CalendarApp.createCalendar(ACT_CAL_NAME, { timeZone: ZONE, summary: getSettings_().wardName + ' ward activities (Relief Society, Elders Quorum and more). Kept by the ward app.' });
+  if (cal.getId() !== id) props.setProperty('ACT_CAL_ID', cal.getId());
+  return cal;
+}
+
+function actCalInfo_() {
+  var id = PropertiesService.getScriptProperties().getProperty('ACT_CAL_ID');
+  if (!id) return null;
+  return { id: id, name: ACT_CAL_NAME,
+    addLink: 'https://calendar.google.com/calendar/u/0?cid=' + Utilities.base64EncodeWebSafe(id).replace(/=+$/, ''),
+    icalLink: 'https://calendar.google.com/calendar/ical/' + encodeURIComponent(id) + '/public/basic.ics' };
+}
+
+/** Puts a ward activity on the activities calendar (all-day when there's no time); canceled takes it off. */
+function syncActivity_(it) {
+  var cal = actCal_();
+  var old = it.id ? rows_('activities').filter(function (r) { return r.id === it.id; })[0] : null;
+  it.eventId = (old && old.eventId) || it.eventId || '';
+  var ev = it.eventId ? cal.getEventById(it.eventId) : null;
+  var day = parseDate_(it.date);
+  if (/cancel/i.test(it.status || '') || !day) {
+    if (ev) ev.deleteEvent();
+    it.eventId = '';
+    return it;
+  }
+  var title = (it.org && it.org !== 'Ward' && it.org !== 'Other' ? it.org + ': ' : '') + (it.title || 'Activity');
+  var desc = [it.inCharge && 'In charge: ' + it.inCharge, it.notes].filter(Boolean).join('\n');
+  var opts = { location: it.location || '', description: desc };
+  var start = when_(it.date, it.time);
+  try {
+    if (start) {
+      var end = when_(it.date, it.endTime) || new Date(start.getTime() + 90 * 60000);
+      if (end <= start) end = new Date(start.getTime() + 90 * 60000);
+      if (ev && ev.isAllDayEvent()) { ev.deleteEvent(); ev = null; }
+      if (ev) ev.setTime(start, end); else ev = cal.createEvent(title, start, end, opts);
+    } else {
+      var d = when_(it.date, '00:00');
+      if (ev && !ev.isAllDayEvent()) { ev.deleteEvent(); ev = null; }
+      if (ev) ev.setAllDayDates(d, new Date(d.getTime() + 864e5)); else ev = cal.createAllDayEvent(title, d, opts);
+    }
+    ev.setTitle(title); ev.setLocation(opts.location); ev.setDescription(opts.description);
+    it.eventId = ev.getId();
+  } catch (err) { console.error('Activities calendar: ' + err); }
+  return it;
 }
 
 /* ------------------------------------------------------------------ sheet helpers */
@@ -473,6 +569,7 @@ function setup() {
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'weeklySpeakerAlerts') ScriptApp.deleteTrigger(tr); });
   ScriptApp.newTrigger('weeklySpeakerAlerts').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).create();
   CalendarApp.getDefaultCalendar(); GmailApp.getAliases(); DriveApp.getRootFolder(); // ask for permissions now
+  actCal_(); // the separate ward activities calendar
   if (!PropertiesService.getScriptProperties().getProperty('PASSCODE')) {
     console.warn('Remember to add a PASSCODE in Project Settings > Script Properties before using the app.');
   }
