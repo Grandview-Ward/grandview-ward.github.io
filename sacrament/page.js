@@ -79,7 +79,8 @@
   /* agenda building blocks */
   function P(cls) { var args = [].slice.call(arguments, 1); return h('div', { class: 'ag ' + (cls || '') }, args); }
   function lbl(t) { return h('b', null, t + ' '); }
-  function blank(v) { return v ? h('span', null, v) : h('span', { class: 'blank' }, '—'); }
+  function fill(v) { return v ? h('u', null, v) : h('span', { class: 'line' }, ' '); }
+  function blank(v) { return v ? h('span', null, v) : h('span', { class: 'line sm' }, ' '); }
   function ordain(n, office) {
     office = (office || 'deacon').toLowerCase().trim();
     var an = /^[aeiou]/.test(office) ? 'an ' : 'a ';
@@ -109,21 +110,21 @@
       day.announcements ? P('', lbl('Announcements:'), h('span', { style: 'white-space:pre-wrap' }, day.announcements)) : null,
       P('', lbl('Opening Hymn:'), blank(day.openingHymn), h('span', { class: 'gap' }), lbl('Invocation:'), blank(day.invocation)),
       P('', lbl('Stake Business:'), day.stakeBusiness ? h('span', { style: 'white-space:pre-wrap' }, day.stakeBusiness) : ''),
-      P('', lbl('Ward Business:'), calls.length ? '' : h('span', { class: 'blank' }, 'none this week')),
-      rel.length ? P('ind', lbl('Releases:'), '“We have released the following individuals: ', h('u', null, list(rel)), '. We propose that they be given a vote of thanks for their service. All those who wish to express their appreciation may manifest it by the uplifted hand.”') : null,
-      sus.length ? P('ind', lbl('Sustainings:'), '“We have called the following individuals and ask that they stand and remain standing until the vote has been taken: ', h('u', null, list(sus)), '. We propose that they be sustained. Those in favor may manifest it by the uplifted hand.” [Wait for vote.] “Those opposed, if any, may manifest it.” [Wait for vote.] “Thank you. Please be seated.”') : null,
-      newMem.length ? P('ind', lbl('New Ward Members:'), '“We have received the membership records for the following individuals, and would ask that they stand as their name is called: ', h('u', null, newMem.join('; ')), '. All those who can accept these members in full fellowship in the ward, please show it by the uplifted hand.”') : null,
-      pr.length ? P('ind', lbl('Priesthood Sustaining:'), pr.map(function (l) {
+      P('', lbl('Ward Business:'), 'Name & Position'),
+      P('ind', lbl('Releases:'), '“We have released the following individuals: ', fill(list(rel)), '. We propose that they be given a vote of thanks for their service. All those who wish to express their appreciation may manifest it by the uplifted hand.”'),
+      P('ind', lbl('Sustainings:'), '“We have called the following individuals and ask that they stand and remain standing until vote has been taken: ', fill(list(sus)), '. We propose that they be sustained. Those in favor may manifest it by the uplifted hand.” [Wait for vote]. “Those opposed, if any, may manifest it.” [Wait for vote]. “Thank you. Please be seated.”'),
+      P('ind', lbl('Present Names of New Ward Members (see membership record printout):'), '“We have received the membership records for the following individuals, and would ask that they stand as their name is called: ', fill(newMem.join('; ')), '. All those who can accept these members in full fellowship in the ward, please show it by the uplifted hand.”'),
+      P('ind', lbl('Priesthood sustaining:'), pr.length ? pr.map(function (l) {
         var parts = l.split('|'), n = parts[0].trim();
         return h('div', null, 'We ask that ', h('u', null, n), ' stand. ', ordain(n, parts[1]));
-      })) : null,
+      }) : h('span', null, 'We ask that brother ', fill(''), ' stand. ', ordain('[name]', 'deacon'))),
       P('', lbl('Bishop’s Items:'), day.bishopItems ? h('span', { style: 'white-space:pre-wrap' }, day.bishopItems) : ''),
       P('', lbl('Other (baby blessings / confirmations):'), other.length ? h('ul', null, other.map(function (x) { return h('li', null, x); })) : ''),
       day.notes ? P('', lbl('Notes:'), h('span', { style: 'white-space:pre-wrap' }, day.notes)) : null,
       P('', lbl('Sacrament Hymn:'), blank(day.sacramentHymn)),
       P('c', h('b', null, 'Administration of the Sacrament')),
       P('c warn', '(REMEMBER TO UNMUTE ZOOM)'),
-      P('c', '“We thank you for your reverence during the sacrament.”'),
+      P('c', '“We thank you for your reverence during the sacrament.” ', h('b', null, 'Present Sacrament Program')),
       P('', lbl('The balance of the program will go as follows:')),
       isFast ? P('ind', 'Bearing of testimonies.') :
         day.programNotes ? P('ind', h('div', { style: 'white-space:pre-wrap' }, day.programNotes)) :
@@ -157,7 +158,7 @@
         h('div', { class: 'hd' }, h('h3', null, 'Ward business'),
           h('div', { class: 'chips' }, h('button', { class: 'btn sm', onclick: function () { addBusiness('Release'); } }, '+ Release'), h('button', { class: 'btn sm', onclick: function () { addBusiness('Call'); } }, '+ Sustaining'))),
         h('div', { class: 'muted', style: 'font-size:.86rem' }, 'Releases and sustainings come from Callings with a “sustain on” date of ' + App.fmt(sel) + '. Adding one here adds it there too.')),
-      h('style', null, '.agenda{gap:6px;font-size:.95rem;line-height:1.45}.agenda .agt{text-align:center;text-transform:none;letter-spacing:0;font-size:1.3rem}.agenda .meta{text-align:center;margin-bottom:6px}.agenda ol.ag{margin:2px 0;padding-left:22px}.agenda .ind{margin-left:16px}.agenda .c{text-align:center}.agenda .warn{font-weight:700;color:var(--bad)}.agenda .gap{display:inline-block;width:18px}.agenda .blank{color:var(--muted)}.agenda ul{margin:2px 0;padding-left:22px}.agenda u{text-decoration-color:var(--accent);text-underline-offset:3px}@media print{body.has-nav{padding-bottom:0}main{gap:0}.agenda{border:0;padding:0;font-size:11.5pt;gap:4px;box-shadow:none}.agenda .blank{color:#999}.agenda .warn{color:#000}}')
+      h('style', null, '.agenda{gap:6px;font-size:.95rem;line-height:1.45}.agenda .agt{text-align:center;text-transform:none;letter-spacing:0;font-size:1.3rem}.agenda .meta{text-align:center;margin-bottom:6px}.agenda ol.ag{margin:2px 0;padding-left:22px}.agenda .ind{margin-left:16px}.agenda .c{text-align:center}.agenda .warn{font-weight:700;color:var(--bad)}.agenda .gap{display:inline-block;width:18px}.agenda .blank{color:var(--muted)}.agenda ul{margin:2px 0;padding-left:22px}.agenda u{text-decoration-color:var(--accent);text-underline-offset:3px}.agenda .line{display:inline-block;min-width:150px;border-bottom:1px solid currentColor;margin:0 2px}.agenda .line.sm{min-width:120px}@media print{body.has-nav{padding-bottom:0}main{gap:0}.agenda{border:0;padding:0;font-size:11.5pt;gap:4px;box-shadow:none}.agenda .blank{color:#999}.agenda .warn{color:#000}}')
     ];
   });
 })();
