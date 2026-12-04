@@ -71,6 +71,11 @@
             { k: 'visitDay', label: 'Night', type: 'select', options: DAYOPTS },
             { k: 'visitTime', label: 'Usual start time', type: 'time' }]);
         }),
+        section('Conducting rotation', (s.conductOrder || 'Not set') + (s.conductStart ? ' · starting ' + new Date(s.conductStart + '-15T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : ''), function () {
+          editSettings(s, 'Conducting rotation', [
+            { k: 'conductOrder', label: 'Who conducts, in order (one per month, separated by commas)', ph: 'Bishop Belloli, Brother Epling, Brother Ireland' },
+            { k: 'conductStart', label: 'First person conducts in', type: 'month', hint: 'The list then repeats month by month. A name typed on a Sunday\'s program always wins for that Sunday.' }]);
+        }),
         section('Young Men activities', 'Tuesdays ' + App.fmtTime(s.ymTime || '19:00') + ' · ' + (s.ymLength || 60) + ' min' + (s.ymLocation ? ' · ' + s.ymLocation : ''), function () {
           editSettings(s, 'Young Men activities', [
             { k: 'ymTime', label: 'Start time', type: 'time', half: true },
