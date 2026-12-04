@@ -26,6 +26,7 @@
     });
   }
 
+  var DAYOPTS = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return { v: String(i), t: App.DAYS[i] }; });
   var VARS = 'You can use {name}, {fullname}, {date}, {weekday}, {topic}, {minutes}, {notes}, {ward}, {meetingTime}, {address}.';
 
   App.start('', function (d) {
@@ -56,8 +57,25 @@
         section('Automatic talk reminders', +s.reminderDays ? s.reminderDays + ' days before the talk, every morning at 8' : 'Off', function () {
           editSettings(s, 'Automatic talk reminders', [{ k: 'reminderDays', label: 'Days before the talk', type: 'select', options: [{ v: '0', t: 'Off' }, '2', '3', '4', '5', '6', '7', '10'], hint: 'Only speakers who were sent an invite get a reminder, and only once.' }]);
         }),
-        section('Google Calendar for interviews', s.calendar === 'off' ? 'Off' : 'On — bishopric calendar', function () {
-          editSettings(s, 'Google Calendar', [{ k: 'calendar', label: 'Add interviews to the bishopric Google Calendar', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] }]);
+        section('Google Calendar sync', s.calendar === 'off' ? 'Off' : 'On — appointments, visits and Young Men go on the bishopric calendar', function () {
+          editSettings(s, 'Google Calendar', [{ k: 'calendar', label: 'Add appointments, visits and Young Men activities to the bishopric Google Calendar', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] }]);
+        }),
+        section('Bishop\'s appointment nights', App.DAYS[+(s.apptDay || 2)] + 's ' + App.fmtTime(s.apptStart || '19:30') + '–' + App.fmtTime(s.apptEnd || '21:00') + ' · ' + (s.apptLength || 15) + '-minute slots', function () {
+          editSettings(s, 'Appointment nights', [
+            { k: 'apptDay', label: 'Night', type: 'select', options: DAYOPTS },
+            { k: 'apptStart', label: 'From', type: 'time', half: true }, { k: 'apptEnd', label: 'Until', type: 'time', half: true },
+            { k: 'apptLength', label: 'Usual appointment length', type: 'select', options: ['10', '15', '20', '30'] }]);
+        }),
+        section('Visit night', App.DAYS[+(s.visitDay || 4)] + 's at ' + App.fmtTime(s.visitTime || '19:00'), function () {
+          editSettings(s, 'Visit night', [
+            { k: 'visitDay', label: 'Night', type: 'select', options: DAYOPTS },
+            { k: 'visitTime', label: 'Usual start time', type: 'time' }]);
+        }),
+        section('Young Men activities', 'Tuesdays ' + App.fmtTime(s.ymTime || '19:00') + ' · ' + (s.ymLength || 60) + ' min' + (s.ymLocation ? ' · ' + s.ymLocation : ''), function () {
+          editSettings(s, 'Young Men activities', [
+            { k: 'ymTime', label: 'Start time', type: 'time', half: true },
+            { k: 'ymLength', label: 'Minutes', type: 'select', options: ['45', '60', '75', '90', '120'], half: true },
+            { k: 'ymLocation', label: 'Usual place' }]);
         })),
 
       h('div', { class: 'hd' }, h('h2', null, 'Templates')),
