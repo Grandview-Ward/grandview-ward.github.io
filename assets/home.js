@@ -1,0 +1,58 @@
+/* Home: this Sunday at a glance, what needs attention, and the tools. */
+(function () {
+  var h = App.h;
+  var TOOLS = [
+    ['callings', 'Callings', 'Calls & releases'],
+    ['sacrament', 'Sacrament', 'Program & print'],
+    ['talks', 'Talks', 'Topics & invites'],
+    ['interviews', 'Interviews', 'Schedule'],
+    ['agenda', 'Agenda', 'Meetings & to-dos'],
+    ['settings', 'Settings', 'Bishopric & email']
+  ];
+  var DONE_CALL = /recorded|declined/i;
+
+  App.start('home', function (d) {
+    var sun = App.nextSunday();
+    var day = (d.sundays || []).filter(function (s) { return s.date === sun; })[0] || {};
+    var talks = (d.talks || []).filter(function (t) { return t.date === sun; }).sort(App.by('order'));
+    var sustain = (d.callings || []).filter(function (c) { return c.sustainDate === sun; });
+
+    var card = h('a', { class: 'card hl', href: 'sacrament/?d=' + sun, style: 'text-decoration:none;color:inherit' },
+      h('div', { class: 'hd' }, h('h3', null, 'This Sunday · ' + App.fmt(sun)), day.fast === 'yes' ? h('span', { class: 'pill' }, 'Fast Sunday') : null),
+      h('div', { class: 'kv' },
+        h('span', null, 'Conducting'), h('b', null, day.conducting || '—'),
+        h('span', null, 'Prayers'), h('b', null, [day.invocation, day.benediction].filter(Boolean).join(' · ') || '—'),
+        h('span', null, 'Speakers'), h('b', null, talks.length ? talks.map(function (t) { return t.speaker; }).join(', ') : (day.fast === 'yes' ? 'Testimonies' : 'None yet')),
+        h('span', null, 'Business'), h('b', null, sustain.length ? sustain.length + ' release/sustaining' + (sustain.length > 1 ? 's' : '') : '—')));
+
+    /* needs attention */
+    var att = [];
+    App.sundays(4).forEach(function (s) {
+      var sd = (d.sundays || []).filter(function (x) { return x.date === s; })[0] || {};
+      var n = (d.talks || []).filter(function (t) { return t.date === s; }).length;
+      if (!n && sd.fast !== 'yes') att.push(['talks/', 'No speakers yet for ' + App.fmt(s), 'Talks']);
+    });
+    var unsent = (d.talks || []).filter(function (t) { return !t.sentAt && App.daysUntil(t.date) >= 0; });
+    if (unsent.length) att.push(['talks/', unsent.length + ' talk invite' + (unsent.length > 1 ? 's' : '') + ' not sent', unsent.map(function (t) { return t.speaker; }).join(', ')]);
+    var open = (d.callings || []).filter(function (c) { return !DONE_CALL.test(c.status || ''); });
+    if (open.length) att.push(['callings/', open.length + ' calling' + (open.length > 1 ? 's' : '') + ' in progress', 'Tap to see the next steps']);
+    var me = (App.me() || '').toLowerCase();
+    var acts = (d.actions || []).filter(function (a) { return a.done !== 'yes' && ((a.owner || '').toLowerCase() === me || (a.due && App.daysUntil(a.due) < 0)); });
+    if (acts.length) att.push(['agenda/', acts.length + ' action item' + (acts.length > 1 ? 's' : '') + ' for you or overdue', acts.slice(0, 3).map(function (a) { return a.task; }).join(' · ')]);
+    var iv = (d.interviews || []).filter(function (i) { var n = App.daysUntil(i.date); return n !== null && n >= 0 && n <= 7 && !/cancel|done|no show/i.test(i.status || ''); });
+    if (iv.length) att.push(['interviews/', iv.length + ' interview' + (iv.length > 1 ? 's' : '') + ' in the next 7 days', iv.slice(0, 3).map(function (i) { return i.person; }).join(', ')]);
+
+    return [
+      App.header('', '', { back: false }),
+      card,
+      h('div', { class: 'hd' }, h('h2', null, 'Needs attention')),
+      att.length ? h('div', { class: 'rows' }, att.map(function (a) {
+        return h('a', { class: 'row', href: a[0] }, h('div', { class: 'rt' }, h('b', null, a[1]), h('small', null, a[2])), h('i', { class: 'go' }, '›'));
+      })) : h('p', { class: 'empty' }, 'All caught up.'),
+      h('div', { class: 'hd' }, h('h2', null, 'Tools')),
+      h('div', { class: 'tiles' }, TOOLS.map(function (t) {
+        return h('a', { class: 'tile', href: t[0] + '/' }, h('div', { class: 'ico', html: App.svg(t[0]) }), h('b', null, t[1]), h('small', null, t[2]));
+      }))
+    ];
+  });
+})();
