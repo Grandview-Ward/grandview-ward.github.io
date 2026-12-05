@@ -3,7 +3,7 @@
 (function () {
   var h = App.h;
   var from = App.today(), span = 42, events = null, loading = false, err = '';
-  var TOOL = { interviews: ['../interviews/', 'Appointment'], visits: ['../visits/', 'Visit'], youngmen: ['../youngmen/', 'Young Men'], activities: ['../activities/', 'Ward activity'] };
+  var TOOL = { firesides: ['../calendar/', 'Youth fireside'], interviews: ['../interviews/', 'Appointment'], visits: ['../visits/', 'Visit'], youngmen: ['../youngmen/', 'Young Men'], activities: ['../activities/', 'Ward activity'] };
 
   function fetchEvents() {
     loading = true; err = ''; App.paint();
@@ -12,10 +12,59 @@
       .then(function () { loading = false; App.paint(); });
   }
 
+  /* ---------- quarterly youth fireside with the Young Women (bishop's responsibility) ---------- */
+  function quarters(n) {
+    var t = App.today(), y = Number(t.slice(0, 4)), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3), out = [];
+    var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+    for (var i = 0; i < n; i++) {
+      var qq = (q + i) % 4, yy = y + Math.floor((q + i) / 4);
+      var last = new Date(yy, qq * 3 + 3, 0).getDate();
+      var mid = new Date(yy, qq * 3 + 1, 1); while (mid.getDay()) mid.setDate(mid.getDate() + 1); mid.setDate(mid.getDate() + 14);
+      out.push({ name: 'Q' + (qq + 1) + ' ' + yy, months: ['Jan\u2013Mar', 'Apr\u2013Jun', 'Jul\u2013Sep', 'Oct\u2013Dec'][qq],
+        from: yy + '-' + pad(qq * 3 + 1) + '-01', to: yy + '-' + pad(qq * 3 + 3) + '-' + pad(last), suggest: App.iso(mid) });
+    }
+    return out;
+  }
+  function firesideIn(d, q) { return (d.firesides || []).filter(function (f) { return f.date >= q.from && f.date <= q.to && !/cancel/i.test(f.status || ''); })[0]; }
+  function planFireside(f, q) {
+    var isNew = !f || !f.id;
+    var ns = App.nextSunday();
+    f = f || { date: q.suggest >= App.today() ? q.suggest : ns <= q.to ? ns : App.today(), time: '19:00', length: '60', location: 'Church' };
+    App.form({
+      title: (isNew ? 'Schedule youth fireside' : 'Youth fireside') + (q ? ' \u00b7 ' + q.name : ''),
+      value: f,
+      fields: [
+        { k: 'date', label: 'Date', type: 'date', required: true, half: true },
+        { k: 'time', label: 'Start', type: 'time', half: true },
+        { k: 'topic', label: 'Topic' },
+        { k: 'speaker', label: 'Speaker(s)', half: true },
+        { k: 'location', label: 'Where', half: true },
+        { k: 'status', label: 'Status', type: 'select', options: ['Planned', 'Confirmed', 'Canceled'], half: true },
+        { k: 'length', label: 'Minutes', half: true },
+        { k: 'notes', label: 'Notes (refreshments, music, who invites the youth)', type: 'textarea', rows: 3 }
+      ],
+      onSave: function (o) { App.save('firesides', o).then(function () { App.toast('On the calendar'); fetchEvents(); }); },
+      onDelete: isNew ? null : function () { App.remove('firesides', f.id); setTimeout(fetchEvents, 1500); }
+    });
+  }
+  function firesideCard(d) {
+    var qs = quarters(4);
+    return [h('div', { class: 'hd' }, h('h2', null, 'Youth firesides \u00b7 once a quarter'), h('span', { class: 'pill' }, 'Bishop')),
+      h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'Young Men and Young Women together. The bishop is responsible and gets an email reminder.'),
+      h('div', { class: 'rows' }, qs.map(function (q) {
+        var f = firesideIn(d, q);
+        return h('button', { class: 'row', onclick: function () { planFireside(f, q); } },
+          h('div', { style: 'width:86px;flex:none' }, h('b', null, q.name), h('small', { style: 'display:block' }, q.months)),
+          h('div', { class: 'rt' }, f ? [h('b', null, App.fmt(f.date) + (f.time ? ' \u00b7 ' + App.fmtTime(f.time) : '')), h('small', null, [f.topic, f.speaker].filter(Boolean).join(' \u00b7 ') || 'Topic and speaker not set')] : h('small', null, 'Not scheduled yet')),
+          f ? h('span', { class: 'pill good' }, f.status || 'Planned') : h('span', { class: 'pill warn' }, 'Schedule'));
+      }))];
+  }
+
   function shift(days) { var d = App.parse(from); d.setDate(d.getDate() + days); from = App.iso(d); fetchEvents(); }
 
   function edit(e) {
     e = e || { date: from < App.today() ? App.today() : from, time: '19:00', endTime: '20:00' };
+    if (e.app === 'firesides') { var fs = (data.firesides || []).filter(function (x) { return x.eventId === e.id; })[0]; if (fs) { planFireside(fs, null); return; } }
     if (e.app && TOOL[e.app]) { location.href = TOOL[e.app][0]; return; }
     if (e.recurring) {
       App.sheet(e.title, h('div', { style: 'display:grid;gap:8px' },
@@ -49,7 +98,9 @@
     });
   }
 
-  App.start('calendar', function () {
+  var data = {};
+  App.start('calendar', function (d) {
+    data = d || {};
     if (!events && !loading && !err) setTimeout(fetchEvents, 0);
     var byDay = {};
     (events || []).forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
@@ -63,6 +114,7 @@
           from !== App.today() ? h('button', { class: 'chip', onclick: function () { from = App.today(); fetchEvents(); } }, 'Today') : null),
         h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: fetchEvents }, 'Refresh'), h('button', { class: 'btn primary', onclick: function () { edit(); } }, '+ Event')))
     ];
+    out = out.concat(firesideCard(data));
     if (err) out.push(h('p', { class: 'empty', style: 'color:var(--bad)' }, err));
     else if (!events) out.push(h('p', { class: 'empty' }, 'Loading the calendar…'));
     else if (!events.length) out.push(h('p', { class: 'empty' }, 'Nothing on the calendar in these weeks.'));
