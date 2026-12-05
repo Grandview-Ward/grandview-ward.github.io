@@ -18,11 +18,12 @@
     return log;
   }
   /* Ward council meets on the 1st and 3rd Sundays (Settings). */
-  function councilSundays(d, n) {
-    var weeks = String((d.settings || {}).councilWeeks || '1,3').split(/[^0-9]+/).filter(Boolean).map(Number);
-    return App.sundays(n * 3).filter(function (x) { return weeks.indexOf(Math.ceil(App.parse(x).getDate() / 7)) >= 0; }).slice(0, n);
+  function councilSundays(d, n, youth) {
+    var s = d.settings || {};
+    var weeks = String(youth ? (s.youthCouncilWeeks || '2') : (s.councilWeeks || '1,3')).split(/[^0-9]+/).filter(Boolean).map(Number);
+    return App.sundays(n * 5).filter(function (x) { return weeks.indexOf(Math.ceil(App.parse(x).getDate() / 7)) >= 0; }).slice(0, n);
   }
-  function councilOn(d, date) { return (d.meetings || []).filter(function (m) { return m.type === 'Ward Council' && m.date === date; })[0]; }
+  function councilOn(d, date, type) { return (d.meetings || []).filter(function (m) { return m.type === (type || 'Ward Council') && m.date === date; })[0]; }
 
   function monthsAgo(date) { var n = App.daysUntil(date); return n === null ? null : Math.floor(-n / 30.44); }
 
@@ -144,6 +145,77 @@
           h('small', null, (m.items || '').split('\n').filter(Boolean).length + ' agenda items')] : h('small', null, 'Not planned yet')),
         ready ? h('span', { class: 'pill good' }, 'Ready') : h('span', { class: 'pill warn' }, m ? 'Needs prayer / thought' : 'Plan'));
     })));
+  }
+
+  /* ---------- ward youth council (2nd Sunday, right after church) ---------- */
+  function planYouth(d, m, date) {
+    var isNew = !m || !m.id;
+    var prev = (d.meetings || []).filter(function (x) { return x.type === 'Youth Council' && x.date < (date || '9999') && x.activity; }).sort(App.by('date', true))[0];
+    m = m || { type: 'Youth Council', date: date };
+    App.form({
+      title: (isNew ? 'Plan youth council' : 'Youth council') + ' \u00b7 ' + App.fmt(m.date),
+      value: m,
+      fields: [
+        { k: 'date', label: 'Date', type: 'date', required: true, half: true },
+        { k: 'conducting', label: 'Conducting', half: true },
+        { k: 'prayer', label: 'Opening prayer', half: true },
+        { k: 'closingPrayer', label: 'Closing prayer', half: true },
+        { k: 'thought', label: 'Spiritual thought' },
+        { k: 'activity', label: 'Upcoming combined activity', type: 'textarea', rows: 2, hint: prev ? 'Last month\u2019s activity (' + prev.activity + ') prints under \u201cReview of last month\u2019s combined activity\u201d.' : '' },
+        { k: 'notes', label: 'Assignments or notes to print', type: 'textarea', rows: 3 }
+      ],
+      onSave: function (o) { o.type = 'Youth Council'; App.save('meetings', o).then(function () { App.toast('Youth council saved'); }); },
+      onDelete: isNew ? null : function () { App.remove('meetings', m.id); }
+    });
+  }
+
+  /* Prints the ward youth council sheet in the ward's format, with what's planned filled in. */
+  function printYouth(d, m, date) {
+    m = m || { date: date };
+    var prev = (d.meetings || []).filter(function (x) { return x.type === 'Youth Council' && x.date < m.date && x.activity; }).sort(App.by('date', true))[0];
+    var e = function (x) { return String(x || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/\n/g, '<br>'); };
+    var box = function (label, val, cls, tall) { return '<div class="' + (cls || 'grey') + '" style="min-height:' + (tall || 1.35) + 'in"><div class="lab">' + label + '</div><div class="val">' + e(val) + '</div></div>'; };
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ward Youth Council ' + e(m.date) + '</title><style>' +
+      '@page{size:letter;margin:.45in}body{font-family:Georgia,serif;color:#111;margin:0}' +
+      '.top{display:flex;align-items:center;gap:18px;justify-content:center;margin-bottom:14px}.wyc{width:78px;height:78px;border:3px solid #111;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;letter-spacing:1px}' +
+      'h1{font-family:"Arial Narrow",Arial,sans-serif;font-weight:400;font-size:44px;letter-spacing:2px;margin:0}' +
+      '.cols{display:grid;grid-template-columns:2.3in 1fr;gap:16px}.ponder{text-align:center;font-family:"Arial Narrow",Arial,sans-serif;font-size:20px;letter-spacing:1px;border-bottom:5px solid #111;padding-bottom:4px;margin:8px 10px 12px}' +
+      '.grey{background:#e6e6e6;padding:8px 10px;margin-bottom:10px}.white{border:3px solid #555;padding:8px 10px;margin-bottom:10px}.head{border:5px solid #555;padding:10px 12px;margin-bottom:12px;font-family:Arial,sans-serif;font-weight:700;letter-spacing:1px;font-size:13px;line-height:2}' +
+      '.lab{font-family:Arial,sans-serif;font-size:11.5px;letter-spacing:.5px;color:#333;text-transform:uppercase}.left .lab{text-transform:none;font-size:12px}.val{font-size:13px;margin-top:4px}.head span{font-weight:400;font-family:Georgia,serif;letter-spacing:0;margin-left:6px}' +
+      '.closing{border:5px solid #555;padding:8px 12px;font-family:Arial,sans-serif;font-weight:700;font-size:13px;letter-spacing:1px}.closing span{font-weight:400;font-family:Georgia,serif;letter-spacing:0;margin-left:6px}' +
+      '</style></head><body>' +
+      '<div class="top"><div class="wyc">WYC</div><h1>WARD YOUTH COUNCIL</h1></div>' +
+      '<div class="cols"><div class="left"><div class="ponder">THINGS TO PONDER</div>' +
+      box('Attendance (Who has been missing):', '', 'grey', 1.25) + box('Who needs encouragement to participate?', '', 'grey', 1.25) +
+      box('Individual &amp; Families (concerns, visits, needs):', '', 'grey', 1.45) + box('How can we help meet those needs?', '', 'grey', 1.45) + box('Plan and report ministering efforts:', '', 'grey', 1.45) +
+      '</div><div>' +
+      '<div class="head">DATE:<span>' + e(App.fmt(m.date)) + '</span><br>CONDUCTING:<span>' + e(m.conducting) + '</span><br>OPENING PRAYER:<span>' + e(m.prayer) + '</span><br>SPIRITUAL THOUGHT:<span>' + e(m.thought) + '</span></div>' +
+      box('Class reports:', '', 'white', 1.3) + box('Review of last month\u2019s combined activity:', prev ? prev.activity : '', 'grey', 1.05) +
+      '<div class="white" style="min-height:1.7in"><div class="lab">Upcoming combined activity:</div><div class="val">' + e(m.activity) + '</div><div class="lab" style="margin-top:.45in">Assignments:</div><div class="val">' + e(m.notes) + '</div></div>' +
+      box('Bishop\u2019s counsel:', '', 'grey', 1.05) +
+      '<div class="closing">CLOSING PRAYER:<span>' + e(m.closingPrayer) + '</span></div>' +
+      '</div></div><script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>';
+    var w = window.open('', '_blank');
+    if (!w) { App.toast('Allow pop-ups to print the youth council sheet', true); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+  }
+
+  function youthCouncil(d, out) {
+    var dates = councilSundays(d, 3, true);
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Ward youth council \u00b7 2nd Sundays after church')));
+    out.push(h('div', { class: 'rows' }, dates.map(function (date) {
+      var m = councilOn(d, date, 'Youth Council');
+      var ready = m && m.conducting && m.prayer && m.thought && m.closingPrayer;
+      return h('div', { class: 'row' },
+        h('div', { style: 'width:86px;flex:none;font-weight:700' }, App.fmt(date).replace(/^\w+, /, '')),
+        h('div', { class: 'rt', style: 'cursor:pointer', onclick: function () { planYouth(d, m, date); } },
+          m ? [h('small', null, 'Conducting: ', h('b', null, m.conducting || '\u2014')), h('small', null, 'Prayers: ', h('b', null, (m.prayer || '\u2014') + ' / ' + (m.closingPrayer || '\u2014'))),
+            h('small', null, 'Thought: ', h('b', null, m.thought || '\u2014')), m.activity ? h('small', null, 'Activity: ' + m.activity) : null] : h('small', null, 'Not planned yet \u00b7 tap to plan')),
+        h('div', { style: 'display:grid;gap:6px;justify-items:end' },
+          ready ? h('span', { class: 'pill good' }, 'Ready') : h('span', { class: 'pill warn' }, m ? 'Needs names' : 'Plan'),
+          h('button', { class: 'btn sm', onclick: function () { printYouth(d, m, date); } }, 'Print')));
+    })));
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Print gives the ward youth council sheet with the date, conducting, prayers, spiritual thought and activities filled in. The rest is filled in during the meeting.'));
   }
 
   /* ---------- ordinances ---------- */
@@ -269,6 +341,11 @@
       [wcThisWeek && (!wc || !wc.thought || !wc.prayer), 'Ward council' + (wcThisWeek ? ' this Sunday' : ''),
         !wcThisWeek ? 'No ward council this Sunday. Next one is ' + App.fmt(wcDate) + (wc && wc.thought && wc.prayer ? ' (ready)' : '')
           : wc ? (wc.thought ? 'Thought set' : 'Spiritual thought needed') + ', ' + (wc.prayer ? 'prayer set' : 'prayer needed') : 'Not planned yet', 'council'],
+      (function () {
+        var yd = councilSundays(d, 1, true)[0], ym = councilOn(d, yd, 'Youth Council'), now = yd === sun;
+        var ok = ym && ym.conducting && ym.prayer && ym.thought && ym.closingPrayer;
+        return [now && !ok, 'Youth council' + (now ? ' this Sunday' : ''), now ? (ok ? 'Ready to print' : 'Conducting, prayers and spiritual thought needed') : 'Next one is ' + App.fmt(yd) + (ok ? ' (ready)' : ''), 'youth'];
+      })(),
       [sa > 0, 'Set-apart appointments', sa + ' sustained and waiting to be set apart', 'callings'],
       [tr > 0, 'Protecting Children and Youth', tr + ' to follow up', 'training']
     ];
@@ -284,10 +361,11 @@
   App.start('secretary', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
+    else if (tab === 'youth') youthCouncil(d, out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
     else training(d, out);
