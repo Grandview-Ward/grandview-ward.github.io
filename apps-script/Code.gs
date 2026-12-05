@@ -18,7 +18,7 @@ var TABLES = {
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
-  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought'],
+  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
   ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
   training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by'],
@@ -26,6 +26,7 @@ var TABLES = {
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
   visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
   youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by'],
+  firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by']
 };
 
@@ -39,7 +40,7 @@ function logoBlob_() { return Utilities.newBlob(Utilities.base64Decode(LOGO_PNG)
 var ACT_ORGS = ['Relief Society', 'Elders Quorum', 'Ward', 'Primary', 'Young Women', 'Young Men', 'Sunday School', 'Other'];
 
 /* Lists whose items also go on the bishopric Google Calendar. */
-var CAL_KINDS = { interviews: 1, visits: 1, youngmen: 1 };
+var CAL_KINDS = { interviews: 1, visits: 1, youngmen: 1, firesides: 1 };
 var ZONE = 'America/Denver'; // Idaho Falls (Mountain time)
 
 var DEFAULT_SETTINGS = {
@@ -84,6 +85,8 @@ var DEFAULT_SETTINGS = {
   conductStart: '2026-12',
   spokeMonths: '8',
   councilWeeks: '1,3',    // ward council meets on these Sundays of the month
+  youthCouncilWeeks: '2', // ward youth council: 2nd Sunday, right after church
+  firesideEmail: 'on',    // email the bishop about the quarterly youth fireside
   prayerMonths: '6',      // warn if someone prayed in sacrament meeting more recently than this
   trainingEmail: 'on',    // 1st of the month: email the executive secretary who needs Protecting Children and Youth training
   speakerAlerts: 'on',
@@ -506,6 +509,7 @@ function buildTalkEmail_(t, which) {
 function dailyReminders() {
   var s = getSettings_();
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
+  if (s.firesideEmail !== 'off') { try { firesideReminders_(); } catch (err) { console.error('Fireside reminder: ' + err); } }
   var days = Number(s.reminderDays || 0);
   if (!days) return;
   var now = parseDate_(today_());
@@ -522,6 +526,39 @@ function dailyReminders() {
       } catch (err) { console.error('Reminder failed for ' + t.speaker + ': ' + err); }
     }
   });
+}
+
+/* ------------------------------------------------------------------ quarterly youth fireside (bishop) */
+
+/** First and last day (yyyy-MM-dd) of the quarter a date falls in. */
+function quarter_(iso) {
+  var y = Number(iso.slice(0, 4)), q = Math.floor((Number(iso.slice(5, 7)) - 1) / 3);
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var lastDay = new Date(y, q * 3 + 3, 0).getDate();
+  return { from: y + '-' + pad(q * 3 + 1) + '-01', to: y + '-' + pad(q * 3 + 3) + '-' + pad(lastDay), name: 'Q' + (q + 1) + ' ' + y };
+}
+
+/** Emails the bishop: on the 1st of each month while this quarter's fireside isn't scheduled, and a week before it. */
+function firesideReminders_() {
+  var bishop = rows_('people').filter(function (p) { return /^bishop$/i.test((p.role || '').trim()) && p.email; })[0];
+  if (!bishop) return null;
+  var today = today_(), q = quarter_(today), now = parseDate_(today), sent = [];
+  var live = rows_('firesides').filter(function (f) { return f.date && !/cancel/i.test(f.status || ''); });
+  var link = '\n\nPlan it in the ward app: https://grandview-ward.github.io/calendar/';
+  if (today.slice(8) === '01' && !live.some(function (f) { return f.date >= q.from && f.date <= q.to; })) {
+    GmailApp.sendEmail(bishop.email, 'Youth fireside for ' + q.name + ' is not scheduled yet',
+      'Bishop,\n\nA youth fireside with the Young Men and Young Women is held once a quarter, and it is the bishop\u2019s responsibility. Nothing is on the calendar yet for ' + q.name + '.' + link, { name: 'Grandview Ward' });
+    sent.push(q.name);
+  }
+  live.forEach(function (f) {
+    var left = Math.round((parseDate_(f.date) - now) / 864e5);
+    if (f.remindedAt || left < 0 || left > 7) return;
+    GmailApp.sendEmail(bishop.email, 'Youth fireside ' + (left === 0 ? 'today' : 'in ' + left + ' day' + (left > 1 ? 's' : '')),
+      'Bishop,\n\nReminder: the youth fireside (Young Men and Young Women) is ' + f.date + (f.time ? ' at ' + clock_(f.time) : '') + '.\n' +
+      [f.topic && 'Topic: ' + f.topic, f.speaker && 'Speaker: ' + f.speaker, f.location && 'Where: ' + f.location].filter(Boolean).join('\n') + link, { name: 'Grandview Ward' });
+    f.remindedAt = new Date().toISOString(); f.by = 'Automatic reminder'; upsert_('firesides', f); sent.push(f.date);
+  });
+  return sent;
 }
 
 /* ------------------------------------------------------------------ Protecting Children and Youth training */
@@ -555,6 +592,7 @@ function sendTrainingEmail_(s) {
 function calTitle_(kind, it) {
   if (kind === 'visits') return 'Visit: ' + (it.family || '') + (it.visitors ? ' (' + it.visitors + ')' : '');
   if (kind === 'youngmen') return 'Young Men: ' + (it.activity || 'Activity') + (it.leader ? ' (' + it.leader + ')' : '');
+  if (kind === 'firesides') return 'Youth fireside (YM & YW)' + (it.topic ? ': ' + it.topic : '');
   return (it.type ? it.type + ': ' : 'Interview: ') + (it.person || '') + (it.interviewer ? ' (' + it.interviewer + ')' : '');
 }
 
@@ -569,7 +607,8 @@ function syncCalendar_(kind, it) {
     return it;
   }
   var end = new Date(start.getTime() + (Number(it.length) || (kind === 'interviews' ? 15 : 60)) * 60000);
-  var desc = kind === 'youngmen' ? [it.leader && 'In charge: ' + it.leader, it.notes].filter(Boolean).join('\n') : '';
+  var desc = kind === 'youngmen' ? [it.leader && 'In charge: ' + it.leader, it.notes].filter(Boolean).join('\n')
+    : kind === 'firesides' ? ['Bishop\u2019s responsibility. Young Men and Young Women together.', it.speaker && 'Speaker: ' + it.speaker, it.notes].filter(Boolean).join('\n') : '';
   var opts = { location: it.location || '', description: (desc ? desc + '\n\n' : '') + 'Planned in the ward bishopric app.' };
   try {
     var cal = CalendarApp.getDefaultCalendar();
