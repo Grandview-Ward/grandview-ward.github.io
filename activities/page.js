@@ -65,6 +65,7 @@
 
     return [
       App.header('Ward Activities', limited ? 'Signed in as ' + App.me() : 'Relief Society, Elders Quorum & more', limited ? { back: false } : null),
+      limited ? h('a', { class: 'row card', href: '../welfare/', style: 'text-decoration:none;color:inherit' }, h('div', { class: 'ico', html: App.svg('welfare'), style: 'width:28px;height:28px;flex:none' }), h('div', { class: 'rt' }, h('b', null, 'Welfare'), h('small', null, 'Locked \u00b7 Bishop, Relief Society and Elders Quorum presidents')), h('span', null, '\u203a')) : null,
       h('div', { class: 'hd' }, h('h2', null, 'Coming up'), h('button', { class: 'btn primary', onclick: function () { edit(); } }, '+ Activity')),
       used.length > 1 ? h('div', { class: 'chips' }, [h('button', { class: 'btn sm' + (only ? '' : ' primary'), onclick: function () { only = ''; App.paint(); } }, 'All')].concat(used.map(function (o) {
         return h('button', { class: 'btn sm' + (only === o ? ' primary' : ''), onclick: function () { only = o; App.paint(); } }, o);
