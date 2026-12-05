@@ -26,6 +26,7 @@ var TABLES = {
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
   visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
   youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by'],
+  welfare:    ['id', 'blob', 'updated', 'by'], // locked: only encrypted text is stored here
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by']
 };
@@ -169,11 +170,11 @@ var ROLE_ = '';
 var ACT_API = {
   all: function (who) {
     var s = getSettings_();
-    return { role: 'activities', me: who, today: today_(), activities: rows_('activities'), orgs: ACT_ORGS,
+    return { role: 'activities', me: who, today: today_(), activities: rows_('activities'), welfare: rows_('welfare'), orgs: ACT_ORGS,
       settings: { wardName: s.wardName, stakeName: s.stakeName }, actCal: actCalInfo_() };
   },
-  save: function (who, kind, obj) { if (kind !== 'activities') throw new Error('You can only edit ward activities.'); return API.save(who, kind, obj); },
-  remove: function (who, kind, id) { if (kind !== 'activities') throw new Error('You can only edit ward activities.'); return API.remove(who, kind, id); }
+  save: function (who, kind, obj) { if (kind !== 'activities' && kind !== 'welfare') throw new Error('You can only edit ward activities.'); return API.save(who, kind, obj); },
+  remove: function (who, kind, id) { if (kind !== 'activities' && kind !== 'welfare') throw new Error('You can only edit ward activities.'); return API.remove(who, kind, id); }
 };
 
 /* ------------------------------------------------------------------ API */
@@ -738,7 +739,7 @@ function del_(name, id) {
 
 function clean_(kind, obj) {
   var o = {};
-  TABLES[kind].forEach(function (k) { if (obj[k] !== undefined && obj[k] !== null) o[k] = String(obj[k]).slice(0, 5000); });
+  TABLES[kind].forEach(function (k) { if (obj[k] !== undefined && obj[k] !== null) o[k] = String(obj[k]).slice(0, kind === 'welfare' ? 40000 : 5000); });
   return o;
 }
 
