@@ -56,6 +56,14 @@
     if (ords.length) att.push(['secretary/', ords.length + ' ordinance' + (ords.length > 1 ? 's' : '') + ' in the next 2 weeks', ords.slice(0, 3).map(function (o) { return o.person + ' (' + o.kind + ')'; }).join(', ')]);
     var trn = (d.training || []).filter(function (t) { if (!t.completed) return true; var x = App.parse(t.completed); x.setFullYear(x.getFullYear() + 3); return App.daysUntil(App.iso(x)) < 0; });
     if (trn.length) att.push(['secretary/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
+    (function () {
+      var t = App.today(), y = t.slice(0, 4), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3);
+      var from = y + '-' + ('0' + (q * 3 + 1)).slice(-2) + '-01', to = y + '-' + ('0' + (q * 3 + 3)).slice(-2) + '-31';
+      var fs = (d.firesides || []).filter(function (f) { return f.date >= t && !/cancel/i.test(f.status || ''); }).sort(App.by('date'))[0];
+      var has = (d.firesides || []).some(function (f) { return f.date >= from && f.date <= to && !/cancel/i.test(f.status || ''); });
+      if (!has) att.push(['calendar/', 'No youth fireside scheduled for Q' + (q + 1), 'Bishop \u00b7 once a quarter with the Young Women']);
+      else if (fs && App.daysUntil(fs.date) <= 14) att.push(['calendar/', 'Youth fireside ' + App.fmt(fs.date), 'Bishop' + (fs.topic ? ' \u00b7 ' + fs.topic : '')]);
+    })();
     App.days(2, 2).forEach(function (t) {
       if (!(d.youngmen || []).some(function (y) { return y.date === t && !/cancel/i.test(y.status || ''); })) att.push(['youngmen/', 'No Young Men activity planned for ' + App.fmt(t), 'Young Men']);
     });
