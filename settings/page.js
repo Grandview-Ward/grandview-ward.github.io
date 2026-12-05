@@ -84,6 +84,8 @@
         }),
         section('Executive secretary', 'Prayer repeat warning: ' + (s.prayerMonths || 6) + ' months \u00b7 training email ' + (s.trainingEmail === 'off' ? 'off' : 'on the 1st of the month'), function () {
           editSettings(s, 'Executive secretary', [
+            { k: 'firesideEmail', label: 'Email the bishop about the quarterly youth fireside', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
+            { k: 'youthCouncilWeeks', label: 'Ward youth council meets on', type: 'select', options: [{ v: '2', t: '2nd Sunday' }, { v: '1', t: '1st Sunday' }, { v: '3', t: '3rd Sunday' }, { v: '4', t: '4th Sunday' }] },
             { k: 'councilWeeks', label: 'Ward council meets on', type: 'select', options: [{ v: '1,3', t: '1st and 3rd Sundays' }, { v: '2,4', t: '2nd and 4th Sundays' }, { v: '1,2,3,4,5', t: 'Every Sunday' }, { v: '1', t: '1st Sunday only' }] },
             { k: 'prayerMonths', label: 'Warn if someone prayed in sacrament meeting within', type: 'select', options: [{ v: '3', t: '3 months' }, { v: '6', t: '6 months' }, { v: '9', t: '9 months' }, { v: '12', t: '12 months' }] },
             { k: 'trainingEmail', label: 'Monthly Protecting Children and Youth email', type: 'select', options: [{ v: 'on', t: 'On (1st of the month)' }, { v: 'off', t: 'Off' }], hint: 'Goes to whoever has the role \u201cExecutive Secretary\u201d in Bishopric & clerks.' }]);
