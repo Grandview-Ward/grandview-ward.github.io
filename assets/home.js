@@ -10,6 +10,7 @@
     ['youngmen', 'Young Men', 'Tuesday activities'],
     ['activities', 'Activities', 'RS, EQ & ward'],
     ['secretary', 'Exec. Secretary', 'Prayers & scheduling'],
+    ['welfare', 'Welfare', 'Locked \u00b7 Bishop, RS & EQ'],
     ['calendar', 'Calendar', 'Google Calendar'],
     ['agenda', 'Agenda', 'Meetings & to-dos'],
     ['handbook', 'Handbook', 'General Handbook'],
