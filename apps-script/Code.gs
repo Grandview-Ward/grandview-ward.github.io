@@ -29,7 +29,7 @@ var TABLES = {
   training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by', 'remindedAt'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
-  visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
+  visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by', 'cancelReason'],
   youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by'],
   welfare:    ['id', 'blob', 'updated', 'by'], // locked: only encrypted text is stored here
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
