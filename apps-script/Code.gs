@@ -18,7 +18,7 @@ var TABLES = {
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
-  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity'],
+  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity', 'minutes', 'reviewedBishopric', 'reviewedCouncil'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
   children:   ['id', 'name', 'birthday', 'gender', 'parent', 'phone', 'email', 'formReady', 'recorded', 'notified', 'notes', 'updated', 'by'], // 7- and 11-year-olds
   moves:      ['id', 'date', 'household', 'kind', 'status', 'notes', 'updated', 'by'],          // move-ins and move-outs (ward clerk)
