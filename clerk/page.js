@@ -84,6 +84,44 @@
   }
   function openMoves(d) { return (d.moves || []).filter(function (m) { return m.status !== 'Done'; }).sort(App.by('date')); }
 
+  /* ---------- ward council minutes: recorded by the clerk, reviewed in bishopric meeting and at the next ward council ---------- */
+  function councilDates(d, back) {
+    var weeks = String((d.settings || {}).councilWeeks || '1,3').split(/[^0-9]+/).filter(Boolean).map(Number), out = [];
+    var x = App.parse(App.today()); x.setDate(x.getDate() - x.getDay()); // this week's Sunday
+    for (var i = 0; i < back; i++) { var iso = App.iso(x); if (weeks.indexOf(Math.ceil(x.getDate() / 7)) >= 0 && iso <= App.today()) out.push(iso); x.setDate(x.getDate() - 7); }
+    return out;
+  }
+  function councilAt(d, date) { return (d.meetings || []).filter(function (m) { return m.type === 'Ward Council' && m.date === date; })[0]; }
+  function minuteItems(d) {
+    return councilDates(d, 10).map(function (date) {
+      var m = councilAt(d, date) || { type: 'Ward Council', date: date };
+      return { date: date, m: m, written: !!(m.minutes && m.minutes.trim()), bish: !!m.reviewedBishopric, council: !!m.reviewedCouncil };
+    });
+  }
+  function editMinutes(x) {
+    App.form({
+      title: 'Ward council minutes \u00b7 ' + App.fmt(x.date), value: x.m,
+      fields: [
+        { k: 'minutes', label: 'Minutes', type: 'textarea', rows: 12, ph: 'Who attended, what was discussed, decisions, assignments (who / what / by when)\u2026' },
+        { k: 'reviewedBishopric', label: 'Reviewed in bishopric meeting', type: 'checkbox' },
+        { k: 'reviewedCouncil', label: 'Reviewed at the next ward council', type: 'checkbox' }
+      ],
+      extra: x.m.items ? h('div', { class: 'hint', style: 'white-space:pre-wrap' }, 'Agenda:\n' + x.m.items) : null,
+      onSave: function (o) { o.type = 'Ward Council'; o.date = x.date; App.save('meetings', o).then(function () { App.toast('Minutes saved'); }); }
+    });
+  }
+  function minuteRow(x) {
+    var st = !x.written ? ['Write minutes', 'warn'] : !x.bish ? ['Review in bishopric', 'warn'] : !x.council ? ['Review at ward council', 'warn'] : ['Done', 'good'];
+    return h('button', { class: 'row', onclick: function () { editMinutes(x); } },
+      h('div', { class: 'rt' }, h('b', null, 'Ward council \u00b7 ' + App.fmt(x.date)), h('small', null, x.written ? (x.m.minutes.split('\n')[0].slice(0, 80)) : 'No minutes yet')),
+      h('span', { class: 'pill ' + st[1] }, st[0]));
+  }
+  function minutes(d, out) {
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Ward council minutes')));
+    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'The ward clerk records the minutes at each ward council (1st and 3rd Sundays), reviews them with the bishopric in bishopric meeting, and reviews them at the next ward council. Tap a meeting to write or check them off.'));
+    out.push(rows(minuteItems(d), minuteRow, 'No ward council meetings yet.'));
+  }
+
   /* ---------- tabs ---------- */
   function rows(list, fn, empty) { return list.length ? h('div', { class: 'rows' }, list.map(fn)) : h('p', { class: 'empty' }, empty); }
 
@@ -111,8 +149,11 @@
 
   function week(d, out) {
     var recs = recordItems(d), sts = statements(d).filter(function (x) { return x.soon || x.late; }), reps = reports(d).filter(function (r) { return !r.done && r.left <= 30; }), mv = openMoves(d);
-    var n = recs.length + sts.length + reps.length + mv.length;
+    var mfrom = (d.settings || {}).minutesFrom || '2026-12-01'; // tracking starts here; earlier meetings don't nag
+    var mins = minuteItems(d).filter(function (x) { return x.date >= mfrom && (!x.written || !x.bish || !x.council); }).slice(0, 3);
+    var n = recs.length + sts.length + reps.length + mv.length + mins.length;
     out.push(h('div', { class: 'hd' }, h('h2', null, n ? 'To do (' + n + ')' : 'All caught up')));
+    if (mins.length) { out.push(h('div', { class: 'grp' }, 'Ward council minutes')); out.push(rows(mins, minuteRow)); }
     if (recs.length) { out.push(h('div', { class: 'grp' }, 'Records for LCR')); out.push(rows(recs, recordRow)); }
     if (sts.length) { out.push(h('div', { class: 'grp' }, 'Donor statements to send')); out.push(rows(sts, statementRow)); }
     if (reps.length) { out.push(h('div', { class: 'grp' }, 'Reports due')); out.push(rows(reps, reportRow)); }
@@ -151,9 +192,10 @@
   App.start('clerk', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Ward Clerk', 'Records, donor statements & reports'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('records', 'Records'), tabBtn('tithing', 'Tithing & reports'), tabBtn('moves', 'Moves'), tabBtn('assign', 'Assignments'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('records', 'Records'), tabBtn('minutes', 'Minutes'), tabBtn('tithing', 'Tithing & reports'), tabBtn('moves', 'Moves'), tabBtn('assign', 'Assignments'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'records') records(d, out);
+    else if (tab === 'minutes') minutes(d, out);
     else if (tab === 'tithing') tithing(d, out);
     else if (tab === 'moves') moves(d, out);
     else assignments(out);
