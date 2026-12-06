@@ -334,6 +334,111 @@
     }
   }
 
+  /* ---------- tithing declaration: appointments Sept 1 - Dec 15, donor statements a week before ---------- */
+  var tdShow = 'open';
+  function tdSeason(d) {
+    var s = d.settings || {}, y = App.today().slice(0, 4);
+    return { y: y, from: y + '-' + (s.tdStart || '09-01'), to: y + '-' + (s.tdEnd || '12-15') };
+  }
+  function tdList(d) {
+    var se = tdSeason(d), t = App.today();
+    var appts = (d.interviews || []).filter(function (i) { return /tithing/i.test(i.type || '') && !/cancel/i.test(i.status || '') && (i.date || '').slice(0, 4) === se.y; });
+    return (d.households || []).map(function (hh) {
+      var k = key(hh.name), a = appts.filter(function (i) { return key(i.person) === k; }).sort(App.by('date'))[0];
+      var sent = String(hh.statementSent || '').slice(0, 4) === se.y;
+      var due = a ? addDays(a.date, -7) : '';
+      return { hh: hh, appt: a, sent: sent, due: due, done: !!(a && (a.date < t || /done/i.test(a.status || ''))), late: a && !sent && due < t && !(a.date < t) };
+    }).sort(function (x, y) { return (x.appt ? x.appt.date + (x.appt.time || '') : 'zzz' + x.hh.name).localeCompare(y.appt ? y.appt.date + (y.appt.time || '') : 'zzz' + y.hh.name); });
+  }
+  function addDays(iso, n) { var x = App.parse(iso); x.setDate(x.getDate() + n); return App.iso(x); }
+  /* The bishop's next appointment night and its first open slot. */
+  function openSlot(d) {
+    var s = d.settings || {}, dow = +(s.apptDay || 2), len = +(s.apptLength || 15);
+    var nights = App.days(dow, 6);
+    for (var n = 0; n < nights.length; n++) {
+      var taken = (d.interviews || []).filter(function (i) { return i.date === nights[n] && !/cancel/i.test(i.status || ''); }).map(function (i) { return i.time; });
+      for (var m = App.addMin(s.apptStart || '19:30', 0); m < (s.apptEnd || '21:00'); m = App.addMin(m, len)) if (taken.indexOf(m) < 0) return { date: nights[n], time: m };
+    }
+    return { date: nights[0] || App.nextSunday(), time: s.apptStart || '19:30' };
+  }
+  function bookTD(d, x) {
+    var se = tdSeason(d), slot = openSlot(d);
+    App.form({
+      title: 'Tithing declaration \u00b7 ' + x.hh.name,
+      value: { date: slot.date, time: slot.time, length: String((d.settings || {}).apptLength || 15), interviewer: bishop(), location: 'Bishop\u2019s office' },
+      fields: [
+        { k: 'date', label: 'Date', type: 'date', required: true, half: true },
+        { k: 'time', label: 'Time', type: 'time', required: true, half: true },
+        { k: 'length', label: 'Minutes', type: 'select', options: ['10', '15', '20', '30'], half: true },
+        { k: 'location', label: 'Where', half: true }
+      ],
+      extra: h('div', { class: 'hint' }, 'Suggested: the first open slot on the bishop\u2019s next appointment night. Tithing declaration runs ' + App.fmt(se.from) + ' to ' + App.fmt(se.to) + '. Send their donor statement at least a week before.' + (x.hh.phone ? ' \u00b7 ' + x.hh.phone : '')),
+      onSave: function (o) {
+        if (o.date > se.to) { App.toast('That\u2019s after ' + App.fmt(se.to) + ', when the bishop finishes tithing declaration', true); return; }
+        App.save('interviews', Object.assign(o, { person: x.hh.name, type: 'Tithing declaration', interviewer: o.interviewer || bishop(), status: 'Scheduled', notes: 'Tithing declaration' })).then(function () {
+          var due = addDays(o.date, -7);
+          App.toast('Booked. Donor statement ' + (due < App.today() ? 'should go out right away' : 'due by ' + App.fmt(due)));
+        });
+      }
+    });
+  }
+  function editHousehold(hh) {
+    App.form({
+      title: hh && hh.id ? hh.name : 'Add household', value: hh || {},
+      fields: [
+        { k: 'name', label: 'Household', required: true, ph: 'e.g. Smith, John & Mary' },
+        { k: 'phone', label: 'Phone', type: 'tel', half: true },
+        { k: 'email', label: 'Email', type: 'email', half: true },
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }
+      ],
+      onSave: function (o) { App.save('households', o).then(function () { App.toast('Saved'); }); },
+      onDelete: hh && hh.id ? function () { App.remove('households', hh.id); } : null
+    });
+  }
+  function pasteHouseholds() {
+    var ta = h('textarea', { class: 'in', rows: 10, placeholder: 'Example, Sam & Jane | 208-555-1234 | sam@example.com\nSample, Pat' });
+    App.sheet('Paste households', h('div', { class: 'field' }, h('label', null, 'One household per line: name | phone | email'), ta,
+      h('div', { class: 'hint' }, 'Phone and email are optional. A household already on the list is updated. You can copy names from the LCR member or household list.')),
+      function (close) {
+        return [h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: function (e) {
+          if (!ta.value.trim()) return;
+          e.target.disabled = true; e.target.textContent = 'Adding\u2026';
+          App.call('importHouseholds', ta.value.replace(/\t/g, ' | ')).then(function (added) { close(); App.toast(added.length + ' households saved'); App.load(); })
+            .catch(function (err) { e.target.disabled = false; e.target.textContent = 'Add'; App.toast(err.message, true); });
+        } }, 'Add')];
+      });
+  }
+  function markSent(x, on) {
+    App.save('households', Object.assign({}, x.hh, { statementSent: on ? App.today() : '' })).then(function () { App.toast(on ? 'Donor statement marked sent' : 'Cleared'); });
+  }
+  function tithing(d, out) {
+    var se = tdSeason(d), t = App.today(), list = tdList(d);
+    var inSeason = t >= se.from && t <= se.to, left = App.daysUntil(se.to);
+    var booked = list.filter(function (x) { return x.appt; }).length, done = list.filter(function (x) { return x.done; }).length;
+    var stmts = list.filter(function (x) { return x.appt && !x.sent && !x.done && App.daysUntil(x.due) <= 7; });
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Tithing declaration ' + se.y), h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: pasteHouseholds }, 'Paste list'), h('button', { class: 'btn primary', onclick: function () { editHousehold(); } }, '+ Household'))));
+    out.push(h('div', { class: 'card', style: 'display:grid;gap:6px' },
+      h('b', null, inSeason ? left + ' day' + (left === 1 ? '' : 's') + ' left \u00b7 the bishop finishes by ' + App.fmt(se.to) : t < se.from ? 'Season opens ' + App.fmt(se.from) : 'Season closed ' + App.fmt(se.to)),
+      h('small', null, 'The executive secretary coordinates tithing declaration appointments from ' + App.fmt(se.from).replace(/^\w+, /, '') + ' to ' + App.fmt(se.to).replace(/^\w+, /, '') + ', on the bishop\u2019s appointment nights, and sends each household its donor statement at least one week before their appointment.'),
+      list.length ? h('small', null, h('b', null, booked + ' of ' + list.length), ' booked \u00b7 ', h('b', null, String(done)), ' done' + (stmts.length ? ' \u00b7 ' : ''), stmts.length ? h('b', { style: 'color:var(--warn)' }, stmts.length + ' statement' + (stmts.length > 1 ? 's' : '') + ' to send') : null) : null));
+    var tabs = [['open', 'To do'], ['booked', 'Booked'], ['done', 'Done'], ['all', 'All']];
+    out.push(h('div', { class: 'chips' }, tabs.map(function (b) { return h('button', { class: 'btn sm' + (tdShow === b[0] ? ' primary' : ''), onclick: function () { tdShow = b[0]; App.paint(); } }, b[1]); })));
+    var shown = list.filter(function (x) {
+      return tdShow === 'all' || (tdShow === 'done' ? x.done : tdShow === 'booked' ? x.appt && !x.done : !x.appt || (!x.sent && !x.done));
+    });
+    out.push(shown.length ? h('div', { class: 'rows' }, shown.map(function (x) {
+      var a = x.appt;
+      var sub = a ? App.fmt(a.date) + (a.time ? ' ' + App.fmtTime(a.time) : '') + (x.done ? '' : x.sent ? ' \u00b7 statement sent' : ' \u00b7 statement by ' + App.fmt(x.due).replace(/^\w+, /, '')) : 'Not booked' + (x.hh.phone ? ' \u00b7 ' + x.hh.phone : '');
+      var right = !a ? h('button', { class: 'btn sm primary', onclick: function (e) { e.stopPropagation(); bookTD(d, x); } }, 'Book')
+        : x.done ? h('span', { class: 'pill good' }, 'Done')
+        : !x.sent ? h('button', { class: 'btn sm' + (App.daysUntil(x.due) <= 2 ? ' primary' : ''), onclick: function (e) { e.stopPropagation(); markSent(x, true); } }, 'Statement sent')
+        : h('span', { class: 'pill good' }, 'Ready');
+      return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editHousehold(x.hh); } },
+        h('div', { class: 'rt' }, h('b', null, x.hh.name), h('small', { style: x.late ? 'color:var(--bad)' : '' }, sub + (x.late ? ' (late)' : ''))), right);
+    })) : h('p', { class: 'empty' }, list.length ? 'Nothing here.' : 'Add the ward\u2019s households (Paste list) to start booking.'));
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Donor statements come from LCR. Mark each one sent here so the reminders stop. Booked appointments go on the bishop\u2019s calendar. During the season the executive secretary gets an email each Monday with statements due that week and households not yet booked. Nothing about anyone\u2019s tithing is kept in this app.'));
+  }
+
   /* ---------- set aparts ---------- */
   function setAparts(d, out) {
     var s = d.settings || {};
@@ -452,7 +557,7 @@
     var wcDate = councilSundays(d, 1)[0], wc = councilOn(d, wcDate), wcThisWeek = wcDate === sun;
     var sa = (d.callings || []).filter(function (c) { return c.kind !== 'Release' && c.status === 'Sustained'; }).length;
     var tr = (d.training || []).filter(function (t) { return trainingStatus(t).k !== 'ok'; }).length;
-    var todo = [
+    var todo = [].concat([
       [!day.invocation || !day.benediction, 'Prayers for ' + App.fmt(sun), (day.invocation || 'Invocation needed') + ' · ' + (day.benediction || 'Benediction needed'), 'prayers'],
       [wcThisWeek && (!wc || !wc.thought || !wc.prayer), 'Ward council' + (wcThisWeek ? ' this Sunday' : ''),
         !wcThisWeek ? 'No ward council this Sunday. Next one is ' + App.fmt(wcDate) + (wc && wc.thought && wc.prayer ? ' (ready)' : '')
@@ -464,8 +569,13 @@
       })(),
       [sa > 0, 'Set-apart appointments', sa + ' sustained and waiting to be set apart', 'callings'],
       [tr > 0, 'Protecting Children and Youth', tr + ' to follow up', 'training'],
+      (function () {
+        var se = tdSeason(d), t = App.today(); if (t < se.from || t > se.to || !(d.households || []).length) return null;
+        var L = tdList(d), st = L.filter(function (x) { return x.appt && !x.sent && !x.done && App.daysUntil(x.due) <= 7; }).length, ub = L.filter(function (x) { return !x.appt; }).length;
+        return [st > 0 || ub > 0, 'Tithing declaration', (st ? st + ' donor statement' + (st > 1 ? 's' : '') + ' to send \u00b7 ' : '') + (ub ? ub + ' not booked \u00b7 ' : '') + App.daysUntil(se.to) + ' days left', 'tithing'];
+      })(),
       (function () { var yd = youthDue(d); return [yd.length > 0, 'Youth interviews', yd.length ? yd.length + ' to book: ' + yd.slice(0, 3).map(function (x) { return x.y.name.split(' ')[0] + ' (' + (x.role === 'Bishop' ? 'bishop' : x.role.replace(' Counselor', ' counselor').toLowerCase()) + ')'; }).join(', ') + (yd.length > 3 ? '\u2026' : '') : 'All booked', 'birthdays']; })()
-    ];
+    ]).filter(Boolean);
     out.push(h('div', { class: 'hd' }, h('h2', null, 'This week')));
     out.push(h('div', { class: 'rows' }, todo.map(function (t) {
       return h('button', { class: 'row', onclick: function () { tab = t[3]; App.paint(); window.scrollTo(0, 0); } },
@@ -478,12 +588,13 @@
   App.start('secretary', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
     else if (tab === 'youth') youthCouncil(d, out);
     else if (tab === 'birthdays') youthBirthdays(d, out);
+    else if (tab === 'tithing') tithing(d, out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
     else training(d, out);
