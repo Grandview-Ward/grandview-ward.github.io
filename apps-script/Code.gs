@@ -20,6 +20,7 @@ var TABLES = {
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
+  youth:      ['id', 'name', 'birthday', 'org', 'phone', 'parent', 'email', 'notes', 'updated', 'by'], // birthday interviews with the bishop
   ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
   training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
@@ -87,6 +88,7 @@ var DEFAULT_SETTINGS = {
   spokeMonths: '8',
   councilWeeks: '1,3',    // ward council meets on these Sundays of the month
   youthCouncilWeeks: '2', // ward youth council: 2nd Sunday, right after church
+  youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
   firesideEmail: 'on',    // email the bishop about the quarterly youth fireside
   prayerMonths: '6',      // warn if someone prayed in sacrament meeting more recently than this
   trainingEmail: 'on',    // 1st of the month: email the executive secretary who needs Protecting Children and Youth training
@@ -374,6 +376,24 @@ var API = {
       added.push(API.save(who, 'members', { name: name }));
     });
     return added;
+  },
+
+  /** Adds youth from pasted lines: name | birthday (YYYY-MM-DD or M/D/YYYY) | Young Men or Young Women | phone. Existing names are updated. */
+  importYouth: function (who, text) {
+    var have = {}; rows_('youth').forEach(function (y) { have[talkName_(y.name)] = y; });
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var c = line.split(/\t|\|/).map(function (x) { return x.trim(); });
+      if (!c[0]) return;
+      var b = c[1] || '', m;
+      if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(b))) b = m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return;
+      var y = Object.assign({}, have[talkName_(c[0])] || {}, { name: c[0], birthday: b });
+      if (c[2]) y.org = c[2];
+      if (c[3]) y.phone = c[3];
+      out.push(API.save(who, 'youth', y));
+    });
+    return out;
   },
 
   /** Who needs Protecting Children and Youth training (no date, or more than 3 years old, or due within 60 days). */
