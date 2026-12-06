@@ -3,7 +3,7 @@
 (function () {
   var h = App.h;
   var ORGS = ['Relief Society', 'Elders Quorum'];
-  var PURPOSES = ['Ministering interview', 'New move-in welcome', 'Meals / new baby', 'Sick or homebound', 'Welfare needs', 'Reaching out', 'Temple & family history', 'Thank you', 'Other'];
+  var PURPOSES = ['Birthday', 'Ministering interview', 'New move-in welcome', 'Meals / new baby', 'Sick or homebound', 'Welfare needs', 'Reaching out', 'Temple & family history', 'Thank you', 'Other'];
   var STATUS = ['Planned', 'Done', 'Canceled'];
   var tab = 'actions', showDone = false;
   var org = (function () { try { return localStorage.getItem('rseqOrg') || ''; } catch (e) { return ''; } })();
@@ -141,6 +141,36 @@
     return out;
   }
 
+  /* ---------- ward birthdays (names and month-day only, from the bishopric's list) ---------- */
+  var bdAll = false;
+  function birthdays(d) {
+    var t = App.parse(App.today()), out = [], soon = [];
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var next = function (md) { var x = new Date(t.getFullYear(), +md.slice(0, 2) - 1, +md.slice(3)); if (x < t) x.setFullYear(x.getFullYear() + 1); return x; };
+    var planned = function (name) { return (d.orgvisits || []).some(function (v) { return /birthday/i.test(v.purpose || '') && !/cancel/i.test(v.status || '') && App.talkName(v.family) === App.talkName(name) && (!v.date || v.date >= App.iso(new Date(t.getTime() - 30 * 864e5))); }); };
+    var row = function (b, x) {
+      var p = planned(b.name);
+      return h('div', { class: 'row' },
+        h('div', { style: 'width:64px;flex:none;font-weight:700;font-size:.9rem' }, App.fmt(App.iso(x)).replace(/^(\w+), \w+ (\d+).*$/, '$1 $2')),
+        h('div', { class: 'rt' }, h('b', null, b.name)),
+        p ? h('span', { class: 'pill good' }, 'Visit planned') : h('button', { class: 'btn sm', onclick: function () { editVisit({ family: b.name, purpose: 'Birthday', date: App.iso(x), notes: 'Birthday ' + App.fmt(App.iso(x)).replace(/, \d{4}$/, '') }); } }, 'Plan visit'));
+    };
+    (d.birthdays || []).forEach(function (b) { if (!/^\d{2}-\d{2}$/.test(b.md || '')) return; var x = next(b.md); if ((x - t) / 864e5 <= 30) soon.push({ b: b, x: x }); });
+    soon.sort(function (a, b) { return a.x - b.x; });
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Birthdays \u00b7 next 30 days')));
+    if (!(d.birthdays || []).length) return out.concat([h('p', { class: 'empty' }, 'The bishopric hasn\u2019t added the ward birthday list yet.')]);
+    out.push(soon.length ? h('div', { class: 'rows' }, soon.map(function (s) { return row(s.b, s.x); })) : h('p', { class: 'empty' }, 'No birthdays in the next 30 days.'));
+    out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { bdAll = !bdAll; App.paint(); } }, bdAll ? 'Hide the full list' : 'All birthdays by month'));
+    if (bdAll) MONTHS.forEach(function (mn, i) {
+      var list = (d.birthdays || []).filter(function (b) { return +String(b.md).slice(0, 2) === i + 1; }).sort(function (a, b) { return a.md < b.md ? -1 : 1; });
+      if (!list.length) return;
+      out.push(h('div', { class: 'grp' }, mn + ' (' + list.length + ')'));
+      out.push(h('div', { class: 'rows' }, list.map(function (b) { return row(b, next(b.md)); })));
+    });
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Plan visit adds it to your Visits list. Names and birthdays come from the bishopric\u2019s ward list (no ages or contact info).'));
+    return out;
+  }
+
   function visitRow(v) {
     var done = /done/i.test(v.status || ''), off = /cancel/i.test(v.status || '');
     return h('button', { class: 'row' + (done || off ? ' done' : ''), onclick: function () { editVisit(v); } },
@@ -195,8 +225,8 @@
     return [
       App.header('RS & EQ', 'Relief Society · Elders Quorum'),
       h('div', { class: 'chips' }, chip('', 'Both'), chip('Relief Society', 'Relief Society' + (openCount('Relief Society') ? ' (' + openCount('Relief Society') + ')' : '')), chip('Elders Quorum', 'Elders Quorum' + (openCount('Elders Quorum') ? ' (' + openCount('Elders Quorum') + ')' : ''))),
-      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('meals', 'Meals'))
-    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : actions(d)).concat([
+      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('bdays', 'Birthdays'), tb('meals', 'Meals'))
+    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : tab === 'bdays' ? birthdays(d) : actions(d)).concat([
       h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, App.limited()
         ? 'The bishopric can see this page and add action items for you. Welfare needs go on the locked Welfare page.'
         : 'Relief Society and Elders Quorum presidencies see this page with the activities passcode. Add action items here to hand them something from ward council.')
