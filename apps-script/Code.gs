@@ -22,7 +22,7 @@ var TABLES = {
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
   youth:      ['id', 'name', 'birthday', 'org', 'phone', 'parent', 'email', 'notes', 'updated', 'by'], // birthday interviews with the bishop
   ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
-  training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by'],
+  training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by', 'remindedAt'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
   visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by'],
@@ -89,6 +89,9 @@ var DEFAULT_SETTINGS = {
   councilWeeks: '1,3',    // ward council meets on these Sundays of the month
   youthCouncilWeeks: '2', // ward youth council: 2nd Sunday, right after church
   youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
+  halfYM: 'First Counselor',     // who does the 6-month interview for Young Men (bishop from the year they turn 16)
+  halfYW: 'Second Counselor',    // ...and for Young Women
+  youthInterviewEmail: 'on',     // on the 1st, email each of the bishopric their youth interviews to book
   firesideEmail: 'on',    // email the bishop about the quarterly youth fireside
   prayerMonths: '6',      // warn if someone prayed in sacrament meeting more recently than this
   trainingEmail: 'on',    // 1st of the month: email the executive secretary who needs Protecting Children and Youth training
@@ -262,6 +265,19 @@ var API = {
   },
 
   /** Sends a talk invite or reminder from the bishopric Gmail. */
+  /** Reminder email asking someone to take (or renew) the Protecting Children and Youth training. preview: just return it. */
+  trainingReminder: function (who, id, preview) {
+    var t = rows_('training').filter(function (r) { return r.id === id; })[0];
+    if (!t) throw new Error('Not found');
+    var m = trainingEmail_(t);
+    if (preview) return m;
+    if (!m.to) throw new Error('Add an email address for ' + (t.person || 'this person') + ' first.');
+    GmailApp.sendEmail(m.to, m.subject, m.body, { name: m.fromName });
+    t.remindedAt = new Date().toISOString(); t.updated = t.remindedAt; t.by = who;
+    upsert_('training', t);
+    return t;
+  },
+
   sendTalk: function (who, id, which) {
     which = which === 'reminder' ? 'reminder' : 'invite';
     var t = findTalk_(id);
@@ -530,6 +546,7 @@ function buildTalkEmail_(t, which) {
 function dailyReminders() {
   var s = getSettings_();
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
+  if (s.youthInterviewEmail !== 'off' && today_().slice(8) === '01') { try { youthInterviewEmails_(s); } catch (err) { console.error('Youth interview email: ' + err); } }
   if (s.firesideEmail !== 'off') { try { firesideReminders_(); } catch (err) { console.error('Fireside reminder: ' + err); } }
   var days = Number(s.reminderDays || 0);
   if (!days) return;
@@ -547,6 +564,61 @@ function dailyReminders() {
       } catch (err) { console.error('Reminder failed for ' + t.speaker + ': ' + err); }
     }
   });
+}
+
+/* ------------------------------------------------------------------ youth interviews (General Handbook 31.3.1) */
+
+/** Same rules as App.youthItems in assets/app.js: a birthday interview with the bishop, and one about 6 months later with the
+    counselor over Young Men or Young Women (the bishop from the year the youth turns 16). */
+function youthItems_(s) {
+  s = s || getSettings_();
+  var t = today_(), from = s.youthInterviewsFrom || '2026-12-01';
+  var fmt = function (dt) { return Utilities.formatDate(dt, tz_(), 'yyyy-MM-dd'); };
+  var plus = function (iso, days, months) {
+    var x = parseDate_(iso);
+    if (months) { var dd = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + months); x.setDate(Math.min(dd, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); }
+    if (days) x.setDate(x.getDate() + days);
+    return fmt(x);
+  };
+  var interviews = rows_('interviews'), out = [];
+  rows_('youth').forEach(function (y) {
+    var b = String(y.birthday || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return;
+    var by = Number(b.slice(0, 4)), md = b.slice(5) === '02-29' ? '02-28' : b.slice(5), cands = [];
+    [-1, 0, 1].forEach(function (k) { var bd = (Number(t.slice(0, 4)) + k) + '-' + md; cands.push({ kind: 'annual', date: bd }); cands.push({ kind: 'half', date: plus(bd, 0, 6) }); });
+    ['annual', 'half'].forEach(function (kind) {
+      var c = cands.filter(function (x) { return x.kind === kind && x.date >= from && plus(x.date, 45) >= t; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
+      if (!c) return;
+      var age = Number(c.date.slice(0, 4)) - by - (c.date.slice(5) < md ? 1 : 0);
+      if (age < 11 || age > 18) return;
+      var role = kind === 'annual' || Number(c.date.slice(0, 4)) >= by + 16 ? 'Bishop' : /women/i.test(y.org || '') ? (s.halfYW || 'Second Counselor') : (s.halfYM || 'First Counselor');
+      var lo = plus(c.date, -60), hi = plus(c.date, 60), k = talkName_(y.name);
+      var booked = interviews.some(function (i) { return talkName_(i.person) === k && /youth/i.test(i.type || '') && !/cancel/i.test(i.status || '') && i.date >= lo && i.date <= hi; });
+      out.push({ name: y.name, phone: y.phone || '', kind: kind, date: c.date, turning: Number(c.date.slice(0, 4)) - by, role: role, booked: booked });
+    });
+  });
+  return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+}
+
+/** On the 1st: each of the bishop and his counselors gets their youth interviews for this month and next that aren't booked yet,
+    copied to the executive secretary, who books them. */
+function youthInterviewEmails_(s) {
+  var t = today_(), until = (function () { var x = parseDate_(t); x.setMonth(x.getMonth() + 2, 0); return Utilities.formatDate(x, tz_(), 'yyyy-MM-dd'); })();
+  var people = rows_('people'), sec = people.filter(function (p) { return /executive secretary/i.test(p.role || '') && p.email; }).map(function (p) { return p.email; });
+  var open = youthItems_(s).filter(function (x) { return !x.booked && x.date <= until; }), sent = [];
+  ['Bishop', 'First Counselor', 'Second Counselor'].forEach(function (role) {
+    var mine = open.filter(function (x) { return x.role === role; });
+    var p = people.filter(function (q) { return new RegExp('^' + role + '$', 'i').test(String(q.role || '').trim()) && q.email; })[0];
+    if (!mine.length || !p) return;
+    var lines = mine.map(function (x) {
+      return '- ' + x.name + ': ' + (x.kind === 'annual' ? 'birthday interview, turning ' + x.turning + ' on ' + x.date : '6-month interview, due around ' + x.date) + (x.phone ? ' (' + x.phone + ')' : '');
+    });
+    GmailApp.sendEmail(p.email, 'Youth interviews to schedule: ' + mine.length,
+      (p.name ? p.name.split(' ')[0] + ',' : 'Hi,') + '\n\nThese youth interviews are yours this month and next and aren\u2019t booked yet:\n\n' + lines.join('\n') +
+      '\n\nThe executive secretary will set up times, or book them in the ward app: https://grandview-ward.github.io/secretary/\n\n' + s.wardName + ' ward app',
+      { name: s.wardName + ' Bishopric', cc: sec.join(',') });
+    sent.push(role + ':' + mine.length);
+  });
+  return sent;
 }
 
 /* ------------------------------------------------------------------ quarterly youth fireside (bishop) */
@@ -596,6 +668,27 @@ function trainingDue_() {
     return left < 0 ? { id: t.id, person: t.person, calling: t.calling, status: 'expired', due: iso }
       : left <= 60 ? { id: t.id, person: t.person, calling: t.calling, status: 'soon', due: iso } : null;
   }).filter(Boolean);
+}
+
+var PCY_LINK = 'https://www.churchofjesuschrist.org/callings/safety/protecting-children-and-youth?lang=eng';
+
+function trainingEmail_(t) {
+  var s = getSettings_();
+  var first = String(t.person || '').replace(/^(brother|sister|bro\.?|sis\.?)\s+/i, '').split(/\s+/)[0] || 'there';
+  var renew = !!t.completed;
+  var sec = rows_('people').filter(function (p) { return /executive secretary/i.test(p.role || ''); })[0];
+  var body = 'Hi ' + first + ',\n\n' +
+    (renew
+      ? 'Thank you for serving' + (t.calling ? ' as ' + t.calling : '') + '. Your Protecting Children and Youth training from ' + t.completed + ' needs to be renewed (it is good for 3 years). Could you take it again when you have a chance?'
+      : 'Thank you for serving' + (t.calling ? ' as ' + t.calling : '') + '. Everyone who works with children or youth in the Church is asked to complete the Protecting Children and Youth training within a month of being called. Could you take it when you have a chance?') +
+    '\n\nHow to do it:\n' +
+    '1. Sign in to your Church Account first. It\u2019s the same login as LDS.org (now ChurchofJesusChrist.org), Gospel Library and Member Tools. You need to be signed in so your completion is recorded.\n' +
+    '2. Open the training page and click the link to start the training:\n' + PCY_LINK + '\n' +
+    '3. Go through to the end. It records automatically on your membership record.\n\n' +
+    'If it says your membership record number isn\u2019t linked, add it in your Church Account settings under Membership (your number is in Member Tools or from the ward clerk).\n\n' +
+    'Please reply to this email once you\u2019ve finished so we can mark it done. Thank you!\n\n' +
+    (sec && sec.name ? sec.name + '\nExecutive Secretary, ' : '') + s.wardName;
+  return { to: t.email || '', subject: renew ? 'Please renew your Protecting Children and Youth training' : 'Please complete the Protecting Children and Youth training', body: body, fromName: s.wardName + ' Bishopric' };
 }
 
 function sendTrainingEmail_(s) {
