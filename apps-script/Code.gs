@@ -18,7 +18,7 @@ var TABLES = {
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
-  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity', 'minutes', 'reviewedBishopric', 'reviewedCouncil', 'minutesDoc', 'minutesDone'],
+  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity', 'minutes', 'reviewedBishopric', 'reviewedCouncil', 'minutesDoc', 'minutesDone', 'pcyReviewed'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
   children:   ['id', 'name', 'birthday', 'gender', 'parent', 'phone', 'email', 'formReady', 'recorded', 'notified', 'notes', 'updated', 'by'], // 7- and 11-year-olds
   moves:      ['id', 'date', 'household', 'kind', 'status', 'notes', 'updated', 'by'],          // move-ins and move-outs (ward clerk)
@@ -598,6 +598,7 @@ function buildTalkEmail_(t, which) {
 /** Runs every morning (setup() adds the trigger): sends reminders to speakers whose talk is close. */
 function dailyReminders() {
   var s = getSettings_();
+  if (s.trainingEmail !== 'off' && today_().slice(8) !== '01' && isCouncilEve_(s)) { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email (council): ' + err); } }
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
   if (s.baptismEmail !== 'off') { try { baptismReminders_(s); } catch (err) { console.error('Baptism reminder: ' + err); } }
   if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
@@ -834,13 +835,22 @@ function trainingEmail_(t) {
   return { to: t.email || '', subject: renew ? 'Please renew your Protecting Children and Youth training' : 'Please complete the Protecting Children and Youth training', body: body, fromName: s.wardName + ' Bishopric' };
 }
 
+/** Saturday before a ward council Sunday (1st/3rd by default), so the clerk brings the training list to council. */
+function isCouncilEve_(s) {
+  var d = parseDate_(today_()); if (d.getDay() !== 6) return false;
+  var sun = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  var weeks = String(s.councilWeeks || '1,3').split(/[^0-9]+/).filter(Boolean).map(Number);
+  return weeks.indexOf(Math.ceil(sun.getDate() / 7)) >= 0;
+}
+
 function sendTrainingEmail_(s) {
   var list = trainingDue_(); if (!list.length) return null;
-  var to = rows_('people').filter(function (p) { return /executive secretary/i.test(p.role || '') && p.email; }).map(function (p) { return p.email; });
+  var people = rows_('people'), pick = function (re) { return people.filter(function (p) { return re.test(String(p.role || '').trim()) && p.email; }).map(function (p) { return p.email; }); };
+  var to = pick(/^ward clerk$/i); if (!to.length) to = pick(/executive secretary/i);
   if (!to.length) return null;
   var line = function (t) { return '- ' + t.person + (t.calling ? ' (' + t.calling + ')' : '') + ': ' + (t.status === 'needed' ? 'has not taken it yet' : t.status === 'expired' ? 'expired ' + t.due : 'due by ' + t.due); };
   GmailApp.sendEmail(to.join(','), 'Protecting Children and Youth training: ' + list.length + ' to follow up', 'Hi,\n\nThese ward members need to take (or renew) the Protecting Children and Youth training:\n\n' + list.map(line).join('\n') +
-    '\n\nThe training is at churchofjesuschrist.org/callings/safety. Once someone finishes, add the date on the Executive Secretary page.\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
+    '\n\nThe training is at churchofjesuschrist.org/callings/safety. Please review this list at ward council. Once someone finishes, add the date on the Ward Clerk page (Training): https://grandview-ward.github.io/clerk/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
   return to;
 }
 
