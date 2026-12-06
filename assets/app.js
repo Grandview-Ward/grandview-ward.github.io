@@ -171,7 +171,7 @@
       'Help with tithing and donations when the finance clerk is away',
       'Process move-ins and move-outs (request and send records)',
       'Review the Quarterly Report with the bishop and submit it before the 15th after each quarter',
-      'Record the ward council minutes, and review them in bishopric meeting and at the next ward council',
+      'Record the ward council and bishopric meeting minutes in Google Drive, and review them in bishopric meeting and at the next ward council',
       'Attend bishopric meetings and ward council',
       'Oversee the membership and finance clerks'
     ]
@@ -186,6 +186,16 @@
       return { hh: hh, appt: a, due: due, sent: String(hh.statementSent || '').slice(0, 4) === y, done: !!(a && (a.date < t || /done/i.test(a.status || ''))) };
     });
     return { from: y + '-' + (s.tdStart || '09-01'), to: y + '-' + (s.tdEnd || '12-15'), list: list };
+  }
+  /* Opens a meeting's minutes Google Doc (made in Drive if it doesn't exist yet). The tab opens first so pop-up blockers allow it. */
+  function openMinutes(kind, date) {
+    var w = window.open('', '_blank');
+    if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">Opening the minutes in Google Docs\u2026</p>');
+    return call('minutesDoc', kind, date).then(function (r) {
+      if (w) w.location.href = r.url; else location.href = r.url;
+      toast(r.created ? 'Made ' + r.name + ' in Drive' : 'Opened ' + r.name);
+      return r;
+    }).catch(function (e) { if (w) w.close(); toast(e.message, true); });
   }
   function recentTalk(d, name, date, id) {
     var key = talkName(name), when = parse(date || today()), months = +(((d && d.settings) || {}).spokeMonths || 8);
@@ -435,7 +445,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
