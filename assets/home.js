@@ -8,6 +8,7 @@
     ['interviews', 'Appointments', 'Bishop\'s nights'],
     ['visits', 'Visits', 'Who to visit'],
     ['youngmen', 'Young Men', 'Tuesday activities'],
+    ['rseq', 'RS & EQ', 'Visits & action items'],
     ['activities', 'Activities', 'RS, EQ & ward'],
     ['secretary', 'Exec. Secretary', 'Prayers & scheduling'],
     ['clerk', 'Ward Clerk', 'Records & reports'],

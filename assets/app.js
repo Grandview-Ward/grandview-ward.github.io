@@ -22,6 +22,7 @@
     welfare: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14.2c-.9-1-2.6-.4-2.6.9 0 1.3 2.6 2.9 2.6 2.9s2.6-1.6 2.6-2.9c0-1.3-1.7-1.9-2.6-.9z"/>',
     clerk: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 15h7M9 19h4"/>',
     secretary: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M8.5 11l2 2 4-4"/><path d="M8.5 17h7"/>',
+    rseq: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 14.6c.6-.2 1.3-.3 2-.3 2.5 0 4.5 2 4.5 4.5"/>',
     activities: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
     handbook: '<path d="M4 4.5A1.5 1.5 0 015.5 3H19v15H5.5A1.5 1.5 0 004 19.5z"/><path d="M4 19.5A1.5 1.5 0 005.5 21H19v-3"/><path d="M9 7h6M9 10h4"/>',
     agenda: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
@@ -296,7 +297,7 @@
   /* Limited sign-ins (RS & EQ, Young Men advisers) only get the pages for their calling; the server enforces the same. */
   function limited() { return !!(data && data.role && data.role !== 'bishopric'); }
   function pages() { return (data && data.pages) || ['activities', 'welfare']; }
-  var PAGE_NAMES = { activities: 'Activities', welfare: 'Welfare', calendar: 'Ward calendar', handbook: 'Handbook', youngmen: 'Young Men' };
+  var PAGE_NAMES = { rseq: 'RS & EQ', activities: 'Activities', welfare: 'Welfare', calendar: 'Ward calendar', handbook: 'Handbook', youngmen: 'Young Men' };
 
   function paint() {
     if (!renderFn || !data) return;
