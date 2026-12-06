@@ -35,7 +35,7 @@ var TABLES = {
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
   ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
-  ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by'], // who teaches at Young Men each week
+  ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by', 'backup', 'backupEmail', 'backupRemindedAt'], // who teaches at Young Men each week (+ a backup leader)
   wardcal:    ['id', 'date', 'endDate', 'time', 'title', 'org', 'location', 'owner', 'reserve', 'reserved', 'notes', 'updated', 'by'] // yearly ward calendar
 };
 
@@ -728,16 +728,33 @@ function ymTeachEmail_(t, s) {
   return { to: to, cc: cc, subject: 'Reminder: you\u2019re teaching at Young Men ' + Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE'), body: (youth && !t.email && t.parentEmail ? 'Please pass this on to ' + first + '.\n\n' : '') + body, fromName: s.wardName + ' Young Men' };
 }
 
+/** The heads-up to the backup leader for a week. */
+function ymBackupEmail_(t, s) {
+  var first = String(t.backup || '').replace(/^(brother|sister|bro\.?|sis\.?|elder|bishop)\s+/i, '').split(/\s+/)[0] || 'there';
+  var sunday = parseDate_(t.date).getDay() === 0;
+  var when = Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE, MMMM d') + (sunday ? '' : ' at ' + clock_(s.ymTime || '19:00'));
+  return { to: t.backupEmail || '', subject: 'Backup for Young Men ' + Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE'),
+    body: 'Hi ' + first + ',\n\n' + t.name + ' is scheduled to teach in Young Men on ' + when + '. You\u2019re the backup that week, so please be ready to teach if he\u2019s away.' +
+      (t.topic ? '\nTopic: ' + t.topic : '') + '\n\nThank you!\n' + s.wardName + ' Young Men', fromName: s.wardName + ' Young Men' };
+}
+
 /** Each morning: email whoever is teaching at Young Men, ymTeachRemind days before (once). */
 function ymTeachReminders_(s) {
   var days = Number(s.ymTeachRemind || 0), now = parseDate_(today_()), sent = [];
   rows_('ymteach').forEach(function (t) {
-    if (t.remindedAt || !t.date || !t.name) return;
+    if (!t.date || !t.name) return;
     var left = Math.round((parseDate_(t.date) - now) / 864e5);
     if (left < 0 || left > days) return;
-    var m = ymTeachEmail_(t, s); if (!m.to) return;
-    GmailApp.sendEmail(m.to, m.subject, m.body, m.cc ? { name: m.fromName, cc: m.cc } : { name: m.fromName });
-    t.remindedAt = new Date().toISOString(); t.by = 'Automatic reminder'; upsert_('ymteach', t); sent.push(t.name);
+    var changed = false;
+    if (!t.remindedAt) {
+      var m = ymTeachEmail_(t, s);
+      if (m.to) { GmailApp.sendEmail(m.to, m.subject, m.body, m.cc ? { name: m.fromName, cc: m.cc } : { name: m.fromName }); t.remindedAt = new Date().toISOString(); sent.push(t.name); changed = true; }
+    }
+    if (t.backup && t.backupEmail && !t.backupRemindedAt) {
+      var b = ymBackupEmail_(t, s);
+      GmailApp.sendEmail(b.to, b.subject, b.body, { name: b.fromName }); t.backupRemindedAt = new Date().toISOString(); sent.push(t.backup + ' (backup)'); changed = true;
+    }
+    if (changed) { t.by = 'Automatic reminder'; upsert_('ymteach', t); }
   });
   return sent;
 }
