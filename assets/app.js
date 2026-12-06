@@ -108,6 +108,45 @@
     });
     return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
+  /* Children of record turning 8 (General Handbook 18.7, 31.2.3.1) and 11-year-olds leaving Primary (31.3).
+     Baptism steps: the ward clerk prints the Baptism and Confirmation form and gets the parent's signature (6 weeks before the
+     8th birthday), the bishop interviews, the baptism date is set, then the clerk records it in LCR. */
+  function childItems(d) {
+    var t = today(), out = { baptisms: [], primary: [] };
+    var kids = (d && d.children) || [], ords = (d && d.ordinances) || [], ivs = (d && d.interviews) || [];
+    var shift = function (iso, n) { var x = parse(iso); x.setDate(x.getDate() + n); return iso8(x); };
+    var iso8 = function (x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); };
+    kids.forEach(function (c) {
+      var b = c.birthday || ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return;
+      var k = talkName(c.name), by = +b.slice(0, 4);
+      var eight = (by + 8) + b.slice(4);
+      if (!c.recorded && eight <= shift(t, 365) && eight >= shift(t, -120)) {
+        var bap = ords.filter(function (o) { return talkName(o.person) === k && /baptism/i.test(o.kind || '') && !/cancel/i.test(o.status || ''); }).sort(function (x, y) { return (x.date || '') < (y.date || '') ? -1 : 1; })[0];
+        var iv = ivs.filter(function (i) { return talkName(i.person) === k && /baptism/i.test(i.type || '') && !/cancel/i.test(i.status || ''); })[0];
+        var formDue = shift(eight, -42), left = daysUntil(eight);
+        var baptized = bap && bap.date && (bap.date < t || /done/i.test(bap.status || ''));
+        var steps = [
+          { k: 'form', who: 'Ward clerk', label: 'Baptism and Confirmation form printed and signed by a parent', done: !!c.formReady, due: formDue },
+          { k: 'interview', who: 'Bishop', label: 'Baptism interview', done: !!(iv && (iv.date < t || /done/i.test(iv.status || ''))), booked: iv, due: bap && bap.date ? shift(bap.date, -1) : eight },
+          { k: 'date', who: 'Executive secretary', label: 'Baptism date set', done: !!(bap && bap.date), ord: bap, due: eight },
+          { k: 'record', who: 'Ward clerk', label: 'Baptism and confirmation recorded in LCR', done: !!c.recorded, due: bap && bap.date ? shift(bap.date, 7) : shift(eight, 30) }
+        ];
+        var active = daysUntil(formDue) <= 0;
+        steps.forEach(function (s) { s.late = !s.done && active && s.due < t && (s.k !== 'record' || baptized); s.now = !s.done && active && (s.k !== 'record' || baptized); });
+        out.baptisms.push({ c: c, eight: eight, left: left, formDue: formDue, active: active, steps: steps, bap: bap, baptized: baptized });
+      }
+      // 11-year-olds: meet with a member of the bishopric before January of the year they turn 12
+      var y12 = by + 12, yr = +t.slice(0, 4);
+      if (y12 === yr + 1 || (y12 === yr && t.slice(5) <= '03-31')) {
+        var lo = (y12 - 1) + '-06-01', hi = y12 + '-06-30';
+        var m = ivs.filter(function (i) { return talkName(i.person) === k && /11|primary/i.test(i.type || '') && !/cancel/i.test(i.status || '') && i.date >= lo && i.date <= hi; })[0];
+        out.primary.push({ c: c, y12: y12, appt: m, done: !!(m && (m.date < t || /done/i.test(m.status || ''))) });
+      }
+    });
+    out.baptisms.sort(function (a, b) { return a.eight < b.eight ? -1 : 1; });
+    out.primary.sort(function (a, b) { return (a.c.birthday || '') < (b.c.birthday || '') ? -1 : 1; });
+    return out;
+  }
   function recentTalk(d, name, date, id) {
     var key = talkName(name), when = parse(date || today()), months = +(((d && d.settings) || {}).spokeMonths || 8);
     if (!key || !when) return null;
@@ -356,7 +395,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };

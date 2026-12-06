@@ -73,6 +73,14 @@
       });
       if (st || ub) att.push(['secretary/', 'Tithing declaration: ' + App.daysUntil(to) + ' days left', [st && st + ' donor statement' + (st > 1 ? 's' : '') + ' to send', ub && ub + ' households not booked'].filter(Boolean).join(' \u00b7 ')]);
     })();
+    (function () {
+      var ci = App.childItems(d);
+      ci.baptisms.forEach(function (x) {
+        var now = x.steps.filter(function (s) { return s.now; });
+        if (!now.length) return;
+        att.push(['secretary/', 'Baptism: ' + x.c.name.split(' ')[0] + ' turns 8 ' + App.fmt(x.eight).replace(/^\w+, /, ''), now.map(function (s) { return s.who + ': ' + (s.k === 'form' ? 'baptism form' : s.k === 'interview' ? (s.booked ? 'interview ' + App.fmt(s.booked.date).replace(/^\w+, /, '') : 'interview') : s.k === 'date' ? 'set date' : 'record in LCR'); }).join(' \u00b7 ')]);
+      });
+    })();
     if (trn.length) att.push(['secretary/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
     (function () {
       var t = App.today(), y = t.slice(0, 4), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3);
