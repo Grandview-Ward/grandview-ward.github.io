@@ -2,7 +2,7 @@
    Visit nights (Settings) are shown first; visits with no date wait in "To schedule". */
 (function () {
   var h = App.h;
-  var PURPOSES = ['Birthday (socks)', 'Get to know / ministering', 'New move-in welcome', 'Welfare / needs', 'Youth & family', 'Less-active / reaching out', 'Thank you / recognition', 'Other'];
+  var PURPOSES = ['Birthday', 'Get to know / ministering', 'New move-in welcome', 'Welfare / needs', 'Youth & family', 'Less-active / reaching out', 'Thank you / recognition', 'Other'];
   var STATUS = ['Planned', 'Done', 'Rescheduled', 'Canceled'];
   var REASONS = ['Family not home', 'Family asked to reschedule', 'Sickness in the family', 'Bishopric member unavailable', 'Emergency or conflict', 'Weather', 'Other'];
   var showDone = false, showOff = false, view = 'visits';
@@ -142,7 +142,7 @@
   function visitedPrompt(b) {
     App.form({
       title: 'Visited ' + b.name, value: { date: App.today() },
-      fields: [{ k: 'date', label: 'Day we visited', type: 'date', required: true }, { k: 'notes', label: 'Note (optional)', type: 'textarea', rows: 2, ph: 'e.g. Dropped off socks, she wasn’t home' }],
+      fields: [{ k: 'date', label: 'Day we visited', type: 'date', required: true }, { k: 'notes', label: 'Note (optional)', type: 'textarea', rows: 2, ph: 'e.g. Had a nice visit, she wasn’t home' }],
       onSave: function (o) { recordVisit(b, o.date, o.notes); }
     });
   }
@@ -217,7 +217,7 @@
     return out;
   }
   function planBirthday(x, night, s) {
-    App.save('visits', { family: x.b.name, purpose: 'Birthday (socks)', date: night, time: s.visitTime || '19:00', length: '15', status: 'Planned', notes: 'Birthday ' + App.fmt(x.date).replace(/, \d{4}$/, '') })
+    App.save('visits', { family: x.b.name, purpose: 'Birthday', date: night, time: s.visitTime || '19:00', length: '15', status: 'Planned', notes: 'Birthday ' + App.fmt(x.date).replace(/, \d{4}$/, '') })
       .then(function () { App.toast('Added to ' + App.fmt(night)); });
   }
 
@@ -236,7 +236,7 @@
         { k: 'status', label: 'Status', type: 'select', options: STATUS, half: true },
         { k: 'cancelReason', label: 'Why canceled', list: REASONS, ph: 'Pick or type a reason' },
         { k: 'location', label: 'Address', ph: 'Optional' },
-        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2, hint: 'How it went or what to remember (e.g. "call first", "left socks on the porch"). Keep confidential matters out of the app.' }
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2, hint: 'How it went or what to remember (e.g. "call first", "she’d love a visit from the Primary"). Keep confidential matters out of the app.' }
       ],
       onSave: function (o) {
         if (/birthday/i.test(o.purpose || '') && /done/i.test(o.status || '')) {   // a birthday visit done checks the birthday off
@@ -286,7 +286,7 @@
           h('button', { class: 'btn sm', onclick: function () { visitedPrompt(x.b); } }, 'Visited'));
       })) : h('p', { class: 'empty' }, 'No birthdays to visit this week.')
     ] : h('div', { class: 'card', style: 'display:grid;gap:6px' }, h('b', null, 'Ward birthday visits'),
-      h('small', { class: 'muted' }, 'Import the ward birthday list and each week shows whose birthday it is, so you can drop off birthday socks on visit nights. Only names and birthdays (month and day) are saved.'),
+      h('small', { class: 'muted' }, 'Import the ward birthday list and each week shows whose birthday it is, so you can stop by on visit nights. Only names and birthdays (month and day) are saved.'),
       h('button', { class: 'btn', style: 'justify-self:start', onclick: function () { importBirthdays(); } }, 'Import the birthday list'));
 
     var vb = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': view === k ? 'true' : 'false', onclick: function () { view = k; App.paint(); } }, t); };
