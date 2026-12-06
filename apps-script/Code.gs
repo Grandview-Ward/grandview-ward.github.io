@@ -20,6 +20,7 @@ var TABLES = {
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
+  children:   ['id', 'name', 'birthday', 'gender', 'parent', 'phone', 'email', 'formReady', 'recorded', 'notified', 'notes', 'updated', 'by'], // 7- and 11-year-olds
   households: ['id', 'name', 'phone', 'email', 'statementSent', 'notes', 'updated', 'by'], // tithing declaration (no tithing status kept here)
   youth:      ['id', 'name', 'birthday', 'org', 'phone', 'parent', 'email', 'notes', 'updated', 'by'], // birthday interviews with the bishop
   ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
@@ -90,6 +91,7 @@ var DEFAULT_SETTINGS = {
   councilWeeks: '1,3',    // ward council meets on these Sundays of the month
   youthCouncilWeeks: '2', // ward youth council: 2nd Sunday, right after church
   youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
+  baptismEmail: 'on',            // 6 weeks before an 8th birthday: email the ward clerk (form) and bishop (interview)
   tdStart: '09-01',              // tithing declaration season (month-day): from
   tdEnd: '12-15',                //   ...to (bishop finalizes by Dec 15)
   tdEmail: 'on',                 // emails to the executive secretary about tithing declaration
@@ -398,6 +400,27 @@ var API = {
     return added;
   },
 
+  /** Adds children from pasted lines: name | birthday | M/F | parent | phone | email. Existing names are updated. */
+  importChildren: function (who, text) {
+    var have = {}; rows_('children').forEach(function (x) { have[talkName_(x.name)] = x; });
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var c = line.split(/\t|\|/).map(function (x) { return x.trim(); });
+      if (!c[0]) return;
+      var b = c[1] || '', m;
+      if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(b))) b = m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return;
+      var o = Object.assign({}, have[talkName_(c[0])] || {}, { name: c[0], birthday: b });
+      if (c[2]) o.gender = c[2].charAt(0).toUpperCase();
+      if (c[3]) o.parent = c[3];
+      if (c[4]) o.phone = c[4];
+      if (c[5]) o.email = c[5];
+      have[talkName_(c[0])] = o;
+      out.push(API.save(who, 'children', o));
+    });
+    return out;
+  },
+
   /** Adds households for tithing declaration from pasted lines: name | phone | email. Existing names are updated. */
   importHouseholds: function (who, text) {
     var have = {}; rows_('households').forEach(function (x) { have[talkName_(x.name)] = x; });
@@ -566,6 +589,7 @@ function buildTalkEmail_(t, which) {
 function dailyReminders() {
   var s = getSettings_();
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
+  if (s.baptismEmail !== 'off') { try { baptismReminders_(s); } catch (err) { console.error('Baptism reminder: ' + err); } }
   if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
   if (s.youthInterviewEmail !== 'off' && today_().slice(8) === '01') { try { youthInterviewEmails_(s); } catch (err) { console.error('Youth interview email: ' + err); } }
   if (s.firesideEmail !== 'off') { try { firesideReminders_(); } catch (err) { console.error('Fireside reminder: ' + err); } }
@@ -585,6 +609,44 @@ function dailyReminders() {
       } catch (err) { console.error('Reminder failed for ' + t.speaker + ': ' + err); }
     }
   });
+}
+
+/* ------------------------------------------------------------------ 8-year-old baptisms (General Handbook 18.7, 31.2.3.1) */
+
+/** Six weeks before a child of record turns 8: the ward clerk gets a reminder to print the Baptism and Confirmation form and
+    get a parent's signature, and the bishop a reminder to interview (executive secretary copied to book it). After the
+    baptism date, on Mondays, the clerk is reminded to record the baptism and confirmation in LCR until it's marked done. */
+function baptismReminders_(s) {
+  var t = today_(), people = rows_('people');
+  var email = function (re) { return people.filter(function (p) { return re.test(String(p.role || '').trim()) && p.email; }).map(function (p) { return p.email; }); };
+  var clerk = email(/^ward clerk$/i), bishop = email(/^bishop$/i), sec = email(/executive secretary/i);
+  var ords = rows_('ordinances'), sent = [];
+  var shift = function (iso, n) { return Utilities.formatDate(new Date(parseDate_(iso).getTime() + n * 864e5), tz_(), 'yyyy-MM-dd'); };
+  rows_('children').forEach(function (c) {
+    var b = String(c.birthday || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(b) || c.recorded) return;
+    var eight = (Number(b.slice(0, 4)) + 8) + b.slice(4), formDue = shift(eight, -42);
+    if (eight < shift(t, -120) || t < formDue) return;
+    var k = talkName_(c.name);
+    var bap = ords.filter(function (o) { return talkName_(o.person) === k && /baptism/i.test(o.kind || '') && !/cancel/i.test(o.status || ''); })[0];
+    if (!c.notified && eight >= t) {
+      var who = c.name + (c.parent ? ' (parent: ' + c.parent + ')' : '');
+      if (clerk.length) GmailApp.sendEmail(clerk.join(','), 'Baptism record: ' + c.name + ' turns 8 on ' + eight,
+        'Hi,\n\n' + who + ' turns 8 on ' + eight + '. Please print the Baptism and Confirmation form from LCR and have a parent sign it before the interview and baptism. Mark it done on the Baptisms tab of the ward app.\n\nAfter the baptism and confirmation, record them in LCR and upload the form.\n\nhttps://grandview-ward.github.io/secretary/\n\n' + s.wardName + ' ward app',
+        { name: s.wardName + ' Bishopric' });
+      if (bishop.length) GmailApp.sendEmail(bishop.join(','), 'Baptism interview: ' + c.name + ' turns 8 on ' + eight,
+        'Bishop,\n\n' + who + ' turns 8 on ' + eight + ' and is ready for a baptism interview. The executive secretary will book a time' + (bap && bap.date ? ' before the baptism on ' + bap.date : '') + '.\n\nhttps://grandview-ward.github.io/secretary/\n\n' + s.wardName + ' ward app',
+        { name: s.wardName + ' Bishopric', cc: sec.join(',') });
+      c.notified = new Date().toISOString(); c.by = 'Automatic reminder'; upsert_('children', c); sent.push(c.name + ':6wk');
+    }
+    var baptized = bap && bap.date && bap.date < t;
+    if (baptized && parseDate_(t).getDay() === 1 && clerk.length) {
+      GmailApp.sendEmail(clerk.join(','), 'Record baptism: ' + c.name,
+        'Hi,\n\n' + c.name + ' was baptized on ' + bap.date + '. Please record the baptism and confirmation in LCR (with the signed form) and mark it recorded on the Baptisms tab of the ward app.\n\nhttps://grandview-ward.github.io/secretary/\n\n' + s.wardName + ' ward app',
+        { name: s.wardName + ' Bishopric' });
+      sent.push(c.name + ':record');
+    }
+  });
+  return sent;
 }
 
 /* ------------------------------------------------------------------ tithing declaration (executive secretary) */
