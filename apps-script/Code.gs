@@ -425,6 +425,7 @@ var API = {
     while (d.getDay() !== dow) d.setDate(d.getDate() + 1);
     for (; d <= end; d.setDate(d.getDate() + 7)) {
       var date = Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
+      if (d.getDay() === 0 && (d.getMonth() === 3 || d.getMonth() === 9) && d.getDate() <= 7) continue; // General Conference
       var week = have.filter(function (t) { return t.date === date; });
       if (boys.length && !week.some(function (t) { return t.youth === 'yes'; })) {
         var b = boys[bi++ % boys.length], y = youth[talkName_(b)] || {};
@@ -715,11 +716,12 @@ function baptismReminders_(s) {
 
 function ymTeachEmail_(t, s) {
   var first = String(t.name || '').replace(/^(brother|sister|bro\.?|sis\.?|elder)\s+/i, '').split(/\s+/)[0] || 'there';
-  var when = Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE, MMMM d') + ' at ' + clock_(s.ymTime || '19:00');
+  var sunday = parseDate_(t.date).getDay() === 0;
+  var when = Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE, MMMM d') + (sunday ? ' in the Young Men class' : ' at ' + clock_(s.ymTime || '19:00'));
   var youth = t.youth === 'yes';
   var to = t.email || (youth ? t.parentEmail : '') || '';
   var cc = youth && t.email && t.parentEmail ? t.parentEmail : '';
-  var body = 'Hi ' + first + ',\n\n' + 'Just a reminder that you\u2019re teaching at Young Men on ' + when + (s.ymLocation ? ' (' + s.ymLocation + ')' : '') + '.' +
+  var body = 'Hi ' + first + ',\n\n' + 'Just a reminder that you\u2019re teaching at Young Men on ' + when + (!sunday && s.ymLocation ? ' (' + s.ymLocation + ')' : '') + '.' +
     (t.group && t.group !== 'All' ? '\nGroup: ' + t.group : '') + (t.topic ? '\nTopic: ' + t.topic : '') + (t.notes ? '\n\n' + t.notes : '') +
     '\n\n' + (youth ? 'Plan for about 5\u201310 minutes. Share a scripture or a story, what it means to you, and your testimony. A leader is happy to help you prepare.' : 'Thank you for teaching our young men.') +
     '\n\nThank you!\n' + s.wardName + ' Young Men';
