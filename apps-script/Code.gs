@@ -34,6 +34,7 @@ var TABLES = {
   welfare:    ['id', 'blob', 'updated', 'by'], // locked: only encrypted text is stored here
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
+  birthdays:  ['id', 'name', 'md', 'visited', 'notes', 'updated', 'by'], // ward birthday list: name and month-day only (no year, no contact info)
   ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
   ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by', 'backup', 'backupEmail', 'backupRemindedAt', 'link'], // who teaches at Young Men each week (+ a backup leader)
   wardcal:    ['id', 'date', 'endDate', 'time', 'title', 'org', 'location', 'owner', 'reserve', 'reserved', 'notes', 'updated', 'by'] // yearly ward calendar
@@ -100,6 +101,7 @@ var DEFAULT_SETTINGS = {
   finReview: 'Bishop, Second Counselor', // monthly financial statement review: names or roles (comma separated); 'off' to stop
   ymTeachDay: '2',               // Young Men teaching night (0=Sunday ... 2=Tuesday)
   ymTeachRemind: '2',            // days before to email whoever is teaching (0 = off)
+  bdayEmail: 'Bishop, First Counselor, Second Counselor, Executive Secretary', // who gets the birthday-visit list the day before visit night ('off' = none)
   calOwner: 'Ward Clerk',        // keeps the yearly ward calendar and reserves the building in the Church calendar
   tdStart: '09-01',              // tithing declaration season (month-day): from
   tdEnd: '12-15',                //   ...to (bishop finalizes by Dec 15)
@@ -457,6 +459,23 @@ var API = {
     return n;
   },
 
+  /** Saves a ward birthday list: [{name, md:'MM-DD'}]. Only the name and month-day are kept (the browser drops the year
+      and any contact details before sending). Names already on the list get their birthday updated; visits are kept. */
+  importBirthdays: function (who, list) {
+    var have = {}; rows_('birthdays').forEach(function (b) { have[talkName_(b.name)] = b; });
+    var now = new Date().toISOString(), n = 0;
+    (list || []).forEach(function (x) {
+      var name = String(x && x.name || '').trim().slice(0, 80), md = String(x && x.md || '');
+      if (!name || !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(md)) return;
+      var k = talkName_(name), o = have[k] || { id: Utilities.getUuid().slice(0, 8), visited: '', notes: '' };
+      o.name = name; o.md = md; o.updated = now; o.by = who; have[k] = o; n++;
+    });
+    var head = TABLES.birthdays, sh = sheet_('birthdays', head), all = Object.keys(have).map(function (k) { return head.map(function (h) { return String(have[k][h] || ''); }); });
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent();
+    if (all.length) sh.getRange(2, 1, all.length, head.length).setNumberFormat('@').setValues(all);
+    return { saved: n, total: all.length };
+  },
+
   /** Sends (or previews) the reminder to whoever is teaching at Young Men. */
   ymTeachReminder: function (who, id, preview) {
     var t = rows_('ymteach').filter(function (r) { return r.id === id; })[0];
@@ -670,6 +689,7 @@ function dailyReminders() {
   if (s.baptismEmail !== 'off') { try { baptismReminders_(s); } catch (err) { console.error('Baptism reminder: ' + err); } }
   if (String(s.finReview || '').toLowerCase() !== 'off' && today_().slice(8) === '01') { try { finReviewEmail_(s); } catch (err) { console.error('Finance review email: ' + err); } }
   if (Number(s.ymTeachRemind || 0) > 0) { try { ymTeachReminders_(s); } catch (err) { console.error('YM teaching reminder: ' + err); } }
+  if (String(s.bdayEmail || '').toLowerCase() !== 'off') { try { birthdayVisitEmail_(s); } catch (err) { console.error('Birthday visit email: ' + err); } }
   if (parseDate_(today_()).getDay() === 1) { try { calendarReminders_(s); } catch (err) { console.error('Calendar reminder: ' + err); } }
   if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
   if (s.youthInterviewEmail !== 'off' && today_().slice(8) === '01') { try { youthInterviewEmails_(s); } catch (err) { console.error('Youth interview email: ' + err); } }
@@ -798,6 +818,40 @@ function ymTeachReminders_(s) {
     if (changed) { t.by = 'Automatic reminder'; upsert_('ymteach', t); }
   });
   return sent;
+}
+
+/* ------------------------------------------------------------------ birthday visits */
+
+/** Birthdays to visit around a visit night: from 14 days before it to 6 days after, not yet visited for this birthday. */
+function birthdaysFor_(night) {
+  var n = parseDate_(night), y = n.getFullYear(), out = [];
+  rows_('birthdays').forEach(function (b) {
+    if (!/^\d{2}-\d{2}$/.test(b.md || '')) return;
+    var best = null;
+    [y - 1, y, y + 1].forEach(function (yy) { var d = new Date(yy, +b.md.slice(0, 2) - 1, +b.md.slice(3)); var diff = Math.round((d - n) / 864e5); if (diff >= -14 && diff <= 6) best = { d: d, diff: diff }; });
+    if (!best) return;
+    var since = Utilities.formatDate(new Date(best.d.getTime() - 30 * 864e5), tz_(), 'yyyy-MM-dd');
+    if (b.visited && b.visited >= since) return;
+    out.push({ name: b.name, date: Utilities.formatDate(best.d, tz_(), 'yyyy-MM-dd'), diff: best.diff });
+  });
+  return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+}
+
+/** The day before visit night: the bishopric gets the birthdays to visit (with socks) that week. */
+function birthdayVisitEmail_(s) {
+  var night = parseDate_(today_()); night.setDate(night.getDate() + 1);
+  if (night.getDay() !== Number(s.visitDay || 4)) return null;
+  var date = Utilities.formatDate(night, tz_(), 'yyyy-MM-dd'), list = birthdaysFor_(date);
+  if (!list.length) return null;
+  var roles = String(s.bdayEmail || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  var to = rows_('people').filter(function (p) { return p.email && roles.indexOf(String(p.role || '').trim().toLowerCase()) >= 0; }).map(function (p) { return p.email; });
+  if (!to.length) return null;
+  var visits = rows_('visits').filter(function (v) { return v.date === date && !/cancel/i.test(v.status || ''); });
+  GmailApp.sendEmail(to.join(','), 'Birthday visits for ' + Utilities.formatDate(night, tz_(), 'EEEE, MMMM d'),
+    'Birthdays to visit this week (birthday socks):\n\n' + list.map(function (b) { return '- ' + b.name + ' \u2014 ' + Utilities.formatDate(parseDate_(b.date), tz_(), 'MMM d') + (b.diff < 0 ? ' (passed)' : ''); }).join('\n') +
+    (visits.length ? '\n\nAlready planned that night:\n' + visits.map(function (v) { return '- ' + (v.time ? clock_(v.time) + ' ' : '') + v.family + (v.purpose ? ' (' + v.purpose + ')' : ''); }).join('\n') : '') +
+    '\n\nIf you\u2019re extending callings that night, they\u2019ll still be on next week\u2019s list until you mark them visited.\n\nPlan or check them off: https://grandview-ward.github.io/visits/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
+  return list.length;
 }
 
 /* ------------------------------------------------------------------ yearly ward calendar */
