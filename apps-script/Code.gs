@@ -202,7 +202,8 @@ var ROLE_ = '';
 var ROLE_DEFS = {
   activities: { prop: 'ACTIVITY_PASSCODE', label: 'Relief Society & Elders Quorum',
     pages: ['rseq', 'activities', 'welfare', 'calendar', 'handbook'],
-    read: ['activities', 'welfare', 'wardcal', 'orgvisits', 'orgactions', 'mealneeds', 'mealslots'], write: ['activities', 'welfare', 'orgvisits', 'orgactions', 'mealneeds', 'mealslots'], fns: ['mealPlan'],
+    read: ['activities', 'welfare', 'wardcal', 'orgvisits', 'orgactions', 'mealneeds', 'mealslots'],
+    extra: function (out) { out.birthdays = rows_('birthdays').map(function (b) { return { id: b.id, name: b.name, md: b.md }; }); }, write: ['activities', 'welfare', 'orgvisits', 'orgactions', 'mealneeds', 'mealslots'], fns: ['mealPlan'],
     settings: ['wardName', 'stakeName'] },
   youngmen: { prop: 'YM_PASSCODE', label: 'Young Men advisers',
     pages: ['youngmen', 'calendar', 'handbook'],
@@ -894,7 +895,7 @@ function birthdaysFor_(night) {
   return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
 }
 
-/** The day before visit night: the bishopric gets the birthdays to visit (with socks) that week. */
+/** The day before visit night: the bishopric gets the birthdays to visit that week. */
 function birthdayVisitEmail_(s) {
   var night = parseDate_(today_()); night.setDate(night.getDate() + 1);
   if (night.getDay() !== Number(s.visitDay || 4)) return null;
@@ -905,7 +906,7 @@ function birthdayVisitEmail_(s) {
   if (!to.length) return null;
   var visits = rows_('visits').filter(function (v) { return v.date === date && !/cancel/i.test(v.status || ''); });
   GmailApp.sendEmail(to.join(','), 'Birthday visits for ' + Utilities.formatDate(night, tz_(), 'EEEE, MMMM d'),
-    'Birthdays to visit this week (birthday socks):\n\n' + list.map(function (b) { return '- ' + b.name + ' \u2014 ' + Utilities.formatDate(parseDate_(b.date), tz_(), 'MMM d') + (b.diff < 0 ? ' (passed)' : ''); }).join('\n') +
+    'Birthdays to visit this week:\n\n' + list.map(function (b) { return '- ' + b.name + ' \u2014 ' + Utilities.formatDate(parseDate_(b.date), tz_(), 'MMM d') + (b.diff < 0 ? ' (passed)' : ''); }).join('\n') +
     (visits.length ? '\n\nAlready planned that night:\n' + visits.map(function (v) { return '- ' + (v.time ? clock_(v.time) + ' ' : '') + v.family + (v.purpose ? ' (' + v.purpose + ')' : ''); }).join('\n') : '') +
     '\n\nIf you\u2019re extending callings that night, they\u2019ll still be on next week\u2019s list until you mark them visited.\n\nPlan or check them off: https://grandview-ward.github.io/visits/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
   return list.length;
