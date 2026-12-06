@@ -437,8 +437,8 @@ var API = {
       var date = Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
       if (isConference_(d)) continue;
       var week = have.filter(function (t) { return t.date === date; }), rows = [];
-      if (opts.alternate && boys.length && lead.length) {               // one teacher a week: young man, leader, young man ...
-        if (!week.length) rows.push(turn++ % 2 === 0 ? boyRow(date) : leadRow(date));
+      if (opts.oneTeacher !== false && !(opts.alternate === false && boys.length && lead.length)) { // one teacher a week
+        if (!week.length) rows.push(boys.length && lead.length ? (turn++ % 2 === 0 ? boyRow(date) : leadRow(date)) : boys.length ? boyRow(date) : leadRow(date));
       } else {
         if (boys.length && !week.some(function (t) { return t.youth === 'yes'; })) rows.push(boyRow(date));
         if (lead.length && !week.some(function (t) { return t.youth !== 'yes'; })) rows.push(leadRow(date));
