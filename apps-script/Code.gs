@@ -38,6 +38,8 @@ var TABLES = {
   bdayvisits: ['id', 'name', 'date', 'notes', 'updated', 'by'],          // birthday visit history
   orgvisits:  ['id', 'org', 'date', 'time', 'family', 'visitors', 'purpose', 'status', 'notes', 'cancelReason', 'updated', 'by'], // Relief Society / Elders Quorum visits
   orgactions: ['id', 'org', 'task', 'owner', 'due', 'done', 'from', 'notes', 'updated', 'by'],                             // Relief Society / Elders Quorum action items
+  mealneeds:  ['id', 'org', 'family', 'reason', 'dropoff', 'notes', 'status', 'updated', 'by'],  // meals / compassionate service: one per family in need
+  mealslots:  ['id', 'need', 'date', 'who', 'what', 'updated', 'by'],                          // each day's meal and who's bringing it
   smvisit:    ['id', 'name', 'phone', 'notes', 'active', 'updated', 'by'],      // homebound members the young men take the sacrament to
   smassign:   ['id', 'date', 'person', 'who', 'done', 'notes', 'updated', 'by'], // who takes the sacrament to whom, each visit Sunday
   ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
@@ -200,7 +202,7 @@ var ROLE_ = '';
 var ROLE_DEFS = {
   activities: { prop: 'ACTIVITY_PASSCODE', label: 'Relief Society & Elders Quorum',
     pages: ['rseq', 'activities', 'welfare', 'calendar', 'handbook'],
-    read: ['activities', 'welfare', 'wardcal', 'orgvisits', 'orgactions'], write: ['activities', 'welfare', 'orgvisits', 'orgactions'], fns: [],
+    read: ['activities', 'welfare', 'wardcal', 'orgvisits', 'orgactions', 'mealneeds', 'mealslots'], write: ['activities', 'welfare', 'orgvisits', 'orgactions', 'mealneeds', 'mealslots'], fns: ['mealPlan'],
     settings: ['wardName', 'stakeName'] },
   youngmen: { prop: 'YM_PASSCODE', label: 'Young Men advisers',
     pages: ['youngmen', 'calendar', 'handbook'],
@@ -255,8 +257,10 @@ var API = {
       if (CAL_KINDS[kind]) obj = syncCalendar_(kind, obj);
       if (kind === 'activities') obj = syncActivity_(obj);
       if (kind === 'sundays') obj.id = obj.date;
+      var isNew = !obj.id;
       if (!obj.id) obj.id = Utilities.getUuid().slice(0, 8);
       upsert_(kind, obj);
+      if (isNew && kind === 'moves' && /in/i.test(obj.kind || '')) moveInWelcome_(obj, who);
     } finally { lock.releaseLock(); }
     return obj;
   },
@@ -518,6 +522,15 @@ var API = {
 
   /** Reads the Church calendar now and syncs Young Men activities (see churchYmSync_). */
   ymChurchSync: function (who) { return churchYmSync_(getSettings_()); },
+
+  /** Starts a meal sign-up for a family: plan {org, family, reason, dropoff, notes}, dates ['yyyy-MM-dd', ...]. */
+  mealPlan: function (who, plan, dates) {
+    plan = Object.assign({ status: 'Open', org: 'Relief Society' }, plan || {});
+    if (!plan.family) throw new Error('Who are the meals for?');
+    var need = API.save(who, 'mealneeds', plan);
+    (dates || []).forEach(function (d) { if (/^\d{4}-\d{2}-\d{2}$/.test(d)) API.save(who, 'mealslots', { need: need.id, date: d }); });
+    return need;
+  },
 
   /** Sends (or previews) the reminder to whoever is teaching at Young Men. */
   ymTeachReminder: function (who, id, preview) {
@@ -896,6 +909,18 @@ function birthdayVisitEmail_(s) {
     (visits.length ? '\n\nAlready planned that night:\n' + visits.map(function (v) { return '- ' + (v.time ? clock_(v.time) + ' ' : '') + v.family + (v.purpose ? ' (' + v.purpose + ')' : ''); }).join('\n') : '') +
     '\n\nIf you\u2019re extending callings that night, they\u2019ll still be on next week\u2019s list until you mark them visited.\n\nPlan or check them off: https://grandview-ward.github.io/visits/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
   return list.length;
+}
+
+/* ------------------------------------------------------------------ move-ins */
+
+/** A new move-in recorded by the clerk becomes a "welcome them" action item for both Relief Society and Elders Quorum. */
+function moveInWelcome_(m, who) {
+  var when = m.date ? ' (moved in ' + Utilities.formatDate(parseDate_(m.date), tz_(), 'MMM d') + ')' : '';
+  var due = Utilities.formatDate(new Date(parseDate_(today_()).getTime() + 14 * 864e5), tz_(), 'yyyy-MM-dd');
+  ['Relief Society', 'Elders Quorum'].forEach(function (org) {
+    var o = { id: Utilities.getUuid().slice(0, 8), org: org, task: 'Welcome ' + m.household + when + ': visit, learn their needs, and suggest ministering brothers/sisters', due: due, from: 'Ward clerk', updated: new Date().toISOString(), by: who };
+    upsert_('orgactions', o);
+  });
 }
 
 /* ------------------------------------------------------------------ Church calendar <-> Young Men */
