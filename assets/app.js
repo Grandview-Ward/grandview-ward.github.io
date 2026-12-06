@@ -187,6 +187,10 @@
     });
     return { from: y + '-' + (s.tdStart || '09-01'), to: y + '-' + (s.tdEnd || '12-15'), list: list };
   }
+  /* "Bishop, Second Counselor" -> "Bishop Belloli and Brother Epling" using the people list. */
+  function whoNames(d, list) {
+    return String(list || '').split(',').map(function (x) { x = x.trim(); var p = ((d && d.people) || []).filter(function (q) { return String(q.role || '').toLowerCase() === x.toLowerCase(); })[0]; return p ? p.name : x; }).filter(Boolean).join(' and ');
+  }
   /* Opens a meeting's minutes Google Doc (made in Drive if it doesn't exist yet). The tab opens first so pop-up blockers allow it. */
   function openMinutes(kind, date) {
     var w = window.open('', '_blank');
@@ -445,7 +449,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes, whoNames: whoNames,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };

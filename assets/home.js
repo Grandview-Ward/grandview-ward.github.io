@@ -82,6 +82,12 @@
         att.push(['secretary/', 'Baptism: ' + x.c.name.split(' ')[0] + ' turns 8 ' + App.fmt(x.eight).replace(/^\w+, /, ''), now.map(function (s) { return s.who + ': ' + (s.k === 'form' ? 'baptism form' : s.k === 'interview' ? (s.booked ? 'interview ' + App.fmt(s.booked.date).replace(/^\w+, /, '') : 'interview') : s.k === 'date' ? 'set date' : 'record in LCR'); }).join(' \u00b7 ')]);
       });
     })();
+    (function () {
+      var s = d.settings || {}; if (String(s.finReview || '').toLowerCase() === 'off') return;
+      var t = App.today(), lm = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), key = lm.getFullYear() + '-' + ('0' + (lm.getMonth() + 1)).slice(-2);
+      var done = (d.clerklog || []).some(function (r) { return r.kind === 'finReview' && r.period === key && r.done; });
+      if (!done) att.push(['clerk/', 'Review the ' + lm.toLocaleDateString('en-US', { month: 'long' }) + ' financial statements', App.whoNames(d, s.finReview || 'Bishop, Second Counselor') + ' \u00b7 in LCR']);
+    })();
     if (trn.length) att.push(['clerk/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
     (function () {
       var t = App.today(), y = t.slice(0, 4), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3);
