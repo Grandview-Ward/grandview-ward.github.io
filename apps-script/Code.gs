@@ -686,7 +686,7 @@ function trainingEmail_(t) {
     '2. Open the training page and click the link to start the training:\n' + PCY_LINK + '\n' +
     '3. Go through to the end. It records automatically on your membership record.\n\n' +
     'If it says your membership record number isn\u2019t linked, add it in your Church Account settings under Membership (your number is in Member Tools or from the ward clerk).\n\n' +
-    'Please reply to this email once you\u2019ve finished so we can mark it done. Thank you!\n\n' +
+    'Thank you!\n\n' +
     (sec && sec.name ? sec.name + '\nExecutive Secretary, ' : '') + s.wardName;
   return { to: t.email || '', subject: renew ? 'Please renew your Protecting Children and Youth training' : 'Please complete the Protecting Children and Youth training', body: body, fromName: s.wardName + ' Bishopric' };
 }
