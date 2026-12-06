@@ -103,6 +103,7 @@
           editSettings(s, 'Executive secretary', [
             { k: 'firesideEmail', label: 'Email the bishop about the quarterly youth fireside', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
             { k: 'baptismEmail', label: '8-year-old baptism reminders (ward clerk and bishop, 6 weeks before)', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
+            { k: 'finReview', label: 'Monthly financial statement review (names or roles, or \u201coff\u201d)', ph: 'Bishop, Second Counselor', hint: 'Emailed on the 1st of each month to review last month\u2019s statements in LCR.' },
             { k: 'tdStart', label: 'Tithing declaration from (MM-DD)', half: true, ph: '09-01' },
             { k: 'tdEnd', label: '…until (MM-DD)', half: true, ph: '12-15' },
             { k: 'tdEmail', label: 'Tithing declaration emails to the executive secretary', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
