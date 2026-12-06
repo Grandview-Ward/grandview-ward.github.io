@@ -60,6 +60,19 @@
       var due = App.youthItems(d).filter(function (x) { return x.st === 'due' || x.st === 'overdue'; });
       if (due.length) att.push(['secretary/', due.length + ' youth interview' + (due.length > 1 ? 's' : '') + ' to book', due.slice(0, 4).map(function (x) { return x.y.name.split(' ')[0] + ' (' + x.role.replace(' Counselor', '').replace('First', '1st').replace('Second', '2nd') + ')'; }).join(', ')]);
     })();
+    (function () {
+      var s = d.settings || {}, t = App.today(), y = t.slice(0, 4), from = y + '-' + (s.tdStart || '09-01'), to = y + '-' + (s.tdEnd || '12-15');
+      if (t < from || t > to || !(d.households || []).length) return;
+      var appts = (d.interviews || []).filter(function (i) { return /tithing/i.test(i.type || '') && !/cancel/i.test(i.status || '') && (i.date || '').slice(0, 4) === y; });
+      var st = 0, ub = 0;
+      d.households.forEach(function (hh) {
+        var k = App.talkName(hh.name), a = appts.filter(function (i) { return App.talkName(i.person || '') === k; })[0];
+        if (!a) { ub++; return; }
+        var x = App.parse(a.date); x.setDate(x.getDate() - 7);
+        if (String(hh.statementSent || '').slice(0, 4) !== y && a.date >= t && App.daysUntil(App.iso(x)) <= 7) st++;
+      });
+      if (st || ub) att.push(['secretary/', 'Tithing declaration: ' + App.daysUntil(to) + ' days left', [st && st + ' donor statement' + (st > 1 ? 's' : '') + ' to send', ub && ub + ' households not booked'].filter(Boolean).join(' \u00b7 ')]);
+    })();
     if (trn.length) att.push(['secretary/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
     (function () {
       var t = App.today(), y = t.slice(0, 4), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3);
