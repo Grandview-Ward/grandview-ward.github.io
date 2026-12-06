@@ -30,7 +30,7 @@ var TABLES = {
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
   visits:     ['id', 'date', 'time', 'length', 'family', 'visitors', 'purpose', 'status', 'location', 'notes', 'eventId', 'updated', 'by', 'cancelReason'],
-  youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by'],
+  youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved', 'churchUid'],
   welfare:    ['id', 'blob', 'updated', 'by'], // locked: only encrypted text is stored here
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
@@ -102,6 +102,7 @@ var DEFAULT_SETTINGS = {
   ymTeachDay: '2',               // Young Men teaching night (0=Sunday ... 2=Tuesday)
   ymTeachRemind: '2',            // days before to email whoever is teaching (0 = off)
   bdayEmail: 'Bishop, First Counselor, Second Counselor, Executive Secretary', // who gets the birthday-visit list the day before visit night ('off' = none)
+  churchCal: 'churchofjesuschrist', // the subscribed Church calendar feed in the bishopric Google account (part of its ID or name)
   calOwner: 'Ward Clerk',        // keeps the yearly ward calendar and reserves the building in the Church calendar
   tdStart: '09-01',              // tithing declaration season (month-day): from
   tdEnd: '12-15',                //   ...to (bishop finalizes by Dec 15)
@@ -198,7 +199,7 @@ var ROLE_DEFS = {
   youngmen: { prop: 'YM_PASSCODE', label: 'Young Men advisers',
     pages: ['youngmen', 'calendar', 'handbook'],
     read: ['youngmen', 'ymteach', 'ymleaders', 'wardcal', 'activities'], write: ['youngmen', 'ymteach', 'ymleaders'],
-    fns: ['ymTeachReminder', 'ymRotation', 'ymFsyTopics'],
+    fns: ['ymTeachReminder', 'ymRotation', 'ymFsyTopics', 'ymChurchSync'],
     settings: ['wardName', 'stakeName', 'ymTime', 'ymLength', 'ymLocation', 'ymTeachDay', 'ymTeachRemind'],
     extra: function (out) {
       // only the young men (no bishopric notes), and the bishopric's names and emails for the leaders list
@@ -509,6 +510,9 @@ var API = {
     return { saved: n, total: all.length };
   },
 
+  /** Reads the Church calendar now and syncs Young Men activities (see churchYmSync_). */
+  ymChurchSync: function (who) { return churchYmSync_(getSettings_()); },
+
   /** Sends (or previews) the reminder to whoever is teaching at Young Men. */
   ymTeachReminder: function (who, id, preview) {
     var t = rows_('ymteach').filter(function (r) { return r.id === id; })[0];
@@ -722,6 +726,7 @@ function dailyReminders() {
   if (s.baptismEmail !== 'off') { try { baptismReminders_(s); } catch (err) { console.error('Baptism reminder: ' + err); } }
   if (String(s.finReview || '').toLowerCase() !== 'off' && today_().slice(8) === '01') { try { finReviewEmail_(s); } catch (err) { console.error('Finance review email: ' + err); } }
   if (Number(s.ymTeachRemind || 0) > 0) { try { ymTeachReminders_(s); } catch (err) { console.error('YM teaching reminder: ' + err); } }
+  if (s.churchCal !== 'off') { try { churchYmSync_(s); } catch (err) { console.error('Church calendar sync: ' + err); } }
   if (String(s.bdayEmail || '').toLowerCase() !== 'off') { try { birthdayVisitEmail_(s); } catch (err) { console.error('Birthday visit email: ' + err); } }
   if (parseDate_(today_()).getDay() === 1) { try { calendarReminders_(s); } catch (err) { console.error('Calendar reminder: ' + err); } }
   if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
@@ -885,6 +890,47 @@ function birthdayVisitEmail_(s) {
     (visits.length ? '\n\nAlready planned that night:\n' + visits.map(function (v) { return '- ' + (v.time ? clock_(v.time) + ' ' : '') + v.family + (v.purpose ? ' (' + v.purpose + ')' : ''); }).join('\n') : '') +
     '\n\nIf you\u2019re extending callings that night, they\u2019ll still be on next week\u2019s list until you mark them visited.\n\nPlan or check them off: https://grandview-ward.github.io/visits/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
   return list.length;
+}
+
+/* ------------------------------------------------------------------ Church calendar <-> Young Men */
+
+/** The Church calendar feed the bishopric Google account subscribes to (calendar.churchofjesuschrist.org export). */
+function churchCal_(s) {
+  var key = String(s.churchCal || 'churchofjesuschrist').toLowerCase();
+  return CalendarApp.getAllCalendars().filter(function (c) { return c.getId().toLowerCase().indexOf(key) >= 0 || String(c.getName()).toLowerCase().indexOf(key) >= 0; })[0] || null;
+}
+
+/** Young Men events on the Church calendar ("… - Grandview Ward - Young Men", Aaronic Priesthood quorums, combined youth). */
+function isYmChurchEvent_(title) {
+  var t = String(title || '');
+  if (/-\s*(young women|primary|relief society|elders quorum|sunday school)\s*$/i.test(t)) return false;
+  return /young men|aaronic|deacons? quorum|priests? quorum|teachers quorum|\bYM\b|-\s*youth\s*$/i.test(t);
+}
+
+/** Keeps Young Men activities in step with the Church calendar:
+    - a Young Men activity on the Church calendar that isn't in the app yet is added to the Young Men page (and so to the
+      bishopric Google Calendar);
+    - one already planned in the app on the same date is linked to it (shown as "On Church calendar"), not duplicated. */
+function churchYmSync_(s) {
+  var cal = churchCal_(s); if (!cal) return { found: false };
+  var from = parseDate_(today_()), to = new Date(from.getTime() + 120 * 864e5), added = [], marked = [];
+  var rows = rows_('youngmen');
+  cal.getEvents(from, to).forEach(function (ev) {
+    var title = ev.getTitle();
+    if (!isYmChurchEvent_(title)) return;
+    var start = ev.isAllDayEvent() ? ev.getAllDayStartDate() : ev.getStartTime();
+    var date = Utilities.formatDate(start, tz_(), 'yyyy-MM-dd'), uid = ev.getId();
+    var name = String(title).replace(/\s+-\s+[^-]+\s+Ward\s+-\s+.*$/i, '').trim() || 'Young Men activity';
+    var have = rows.filter(function (r) { return r.churchUid === uid; })[0] || rows.filter(function (r) { return r.date === date && !r.churchUid && !/cancel/i.test(r.status || ''); })[0];
+    if (have) {
+      if (!have.reserved || have.churchUid !== uid) { have.reserved = have.reserved || today_(); have.churchUid = uid; upsert_('youngmen', have); marked.push(date); }
+      return;
+    }
+    var o = { date: date, activity: name, status: 'Planned', reserved: today_(), churchUid: uid, location: ev.getLocation() || '', notes: 'From the Church calendar' };
+    if (!ev.isAllDayEvent()) { o.time = Utilities.formatDate(start, tz_(), 'HH:mm'); o.length = String(Math.max(15, Math.round((ev.getEndTime() - start) / 60000))); }
+    rows.push(API.save('Church calendar', 'youngmen', o)); added.push(date);
+  });
+  return { found: true, added: added, marked: marked };
 }
 
 /* ------------------------------------------------------------------ yearly ward calendar */
