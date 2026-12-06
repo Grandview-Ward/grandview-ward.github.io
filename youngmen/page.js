@@ -1,7 +1,70 @@
 /* Young Men: the weekly Tuesday activity. Each planned activity goes on the bishopric Google Calendar. */
 (function () {
   var h = App.h;
-  var showPast = false, tab = 'teach', allWeeks = false;
+  var showPast = false, tab = 'teach', allWeeks = false, smMore = false;
+
+  /* ---------- sacrament visits: young men take the sacrament to homebound members on the 1st and 3rd Sundays ---------- */
+  function smSundays(d, n) {
+    var wk = String((d.settings || {}).smWeeks || '1,3').split(',').map(Number), out = [], x = App.parse(App.today());
+    while (x.getDay() !== 0) x.setDate(x.getDate() + 1);
+    for (var guard = 0; out.length < n && guard < 400; guard++, x.setDate(x.getDate() + 7)) {
+      var nth = Math.ceil(x.getDate() / 7), conf = (x.getMonth() === 3 || x.getMonth() === 9) && x.getDate() <= 7;
+      if (wk.indexOf(nth) >= 0 && !conf) out.push(App.iso(x));
+    }
+    return out;
+  }
+  function editSmPerson(p) {
+    App.form({
+      title: p.id ? p.name : 'Add someone to visit', value: Object.assign({ active: 'yes' }, p),
+      fields: [
+        { k: 'name', label: 'Name', required: true },
+        { k: 'phone', label: 'Phone (to call first)', type: 'tel', half: true },
+        { k: 'active', label: 'Visit them', type: 'checkbox', half: true },
+        { k: 'notes', label: 'Notes', ph: 'e.g. Call first, side door, afternoons best', type: 'textarea', rows: 2 }
+      ],
+      onSave: function (o) { App.save('smvisit', o).then(function () { App.toast('Saved'); }); },
+      onDelete: p.id ? function () { App.remove('smvisit', p.id); } : null
+    });
+  }
+  function editSmAssign(a, d) {
+    var names = (d.youth || []).filter(function (y) { return /young men/i.test(y.org || ''); }).map(function (y) { return y.name; }).concat(leaders(d).map(function (l) { return l.name; }));
+    App.form({
+      title: a.person + ' \u00b7 ' + App.fmt(a.date).replace(/, \d{4}$/, ''), value: a,
+      fields: [
+        { k: 'who', label: 'Who\u2019s taking the sacrament', ph: 'e.g. two priests and a leader', list: function () { return names; } },
+        { k: 'done', label: 'Visited', type: 'checkbox' },
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }
+      ],
+      onSave: function (o) { App.save('smassign', o).then(function () { App.toast('Saved'); }); },
+      onDelete: a.id ? function () { App.remove('smassign', a.id); } : null
+    });
+  }
+  function sacramentVisits(d) {
+    var people = (d.smvisit || []).filter(function (p) { return p.active !== 'no' && p.active !== ''; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var everyone = (d.smvisit || []).slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var sundays = smSundays(d, smMore ? 24 : 6), out = [];
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Who we visit'), h('button', { class: 'btn', onclick: function () { editSmPerson({}); } }, '+ Add')));
+    out.push(everyone.length ? h('div', { class: 'rows' }, everyone.map(function (p) {
+      var on = p.active !== 'no' && p.active !== '';
+      return h('button', { class: 'row' + (on ? '' : ' done'), onclick: function () { editSmPerson(p); } },
+        h('div', { class: 'rt' }, h('b', null, p.name), h('small', null, [p.notes, p.phone].filter(Boolean).join(' \u00b7 ') || (on ? '' : 'Not visiting now'))),
+        /call first/i.test(p.notes || '') ? h('span', { class: 'pill warn' }, 'Call first') : null);
+    })) : h('p', { class: 'empty' }, 'Add the members the young men take the sacrament to.'));
+    var wk = String((d.settings || {}).smWeeks || '1,3').split(',').map(function (n) { return ['', '1st', '2nd', '3rd', '4th', '5th'][+n] || n; }).join(' and ');
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Visit Sundays \u00b7 ' + wk)));
+    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'Tap a name to fill in which young men and leader take the sacrament that Sunday. General Conference Sundays are skipped.'));
+    sundays.forEach(function (date) {
+      out.push(h('div', { class: 'grp' }, App.fmt(date)));
+      out.push(h('div', { class: 'rows' }, people.map(function (p) {
+        var a = (d.smassign || []).filter(function (x) { return x.date === date && App.talkName(x.person) === App.talkName(p.name); })[0] || { date: date, person: p.name };
+        return h('button', { class: 'row' + (a.done === 'yes' ? ' done' : ''), onclick: function () { editSmAssign(a, d); } },
+          h('div', { class: 'rt' }, h('b', null, p.name), h('small', null, a.who || 'Not assigned yet')),
+          a.done === 'yes' ? h('span', { class: 'pill good' }, 'Visited') : /call first/i.test(p.notes || '') ? h('span', { class: 'pill warn' }, 'Call first') : null);
+      })));
+    });
+    out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { smMore = !smMore; App.paint(); } }, smMore ? 'Show fewer Sundays' : 'Show more Sundays'));
+    return out;
+  }
 
   /* ---------- who teaches each week (young men and leaders) ---------- */
   function teachList(d) { return d.ymteach || []; }
@@ -178,8 +241,9 @@
     }
 
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
-    var head = [App.header('Young Men', 'Tuesday activities · ' + App.fmtTime(s.ymTime || '19:00')), h('div', { class: 'chips' }, tabBtn('teach', 'Who\u2019s teaching'), tabBtn('acts', 'Activities'))];
+    var head = [App.header('Young Men', 'Tuesday activities · ' + App.fmtTime(s.ymTime || '19:00')), h('div', { class: 'chips' }, tabBtn('teach', 'Who\u2019s teaching'), tabBtn('sm', 'Sacrament visits'), tabBtn('acts', 'Activities'))];
     if (tab === 'teach') return head.concat(teaching(d));
+    if (tab === 'sm') return head.concat(sacramentVisits(d));
     return head.concat([
       h('div', { class: 'hd' }, h('h2', null, 'Next 10 weeks'), h('button', { class: 'btn primary', onclick: function () { edit({ date: App.days(2, 1)[0] }); } }, '+ Activity')),
       weeks.map(card),
