@@ -37,8 +37,49 @@
     if (window.XLSX) return Promise.resolve(window.XLSX);
     return new Promise(function (ok, bad) { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload = function () { ok(window.XLSX); }; sc.onerror = function () { bad(new Error('Couldn\u2019t open Excel files here. Save it as CSV and try again.')); }; document.head.appendChild(sc); });
   }
+  function loadPdf() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise(function (ok, bad) {
+      var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+      sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; ok(window.pdfjsLib); };
+      sc.onerror = function () { bad(new Error('Couldn\u2019t open PDFs here. Try the CSV export instead.')); }; document.head.appendChild(sc);
+    });
+  }
+  /* A PDF report becomes rows of cells: text on the same line is one row; a wide gap starts a new cell. */
+  function pdfRows(file) {
+    return loadPdf().then(function (lib) { return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; }); }).then(function (pdf) {
+      var pages = []; for (var i = 1; i <= pdf.numPages; i++) pages.push(i);
+      return Promise.all(pages.map(function (n) { return pdf.getPage(n).then(function (pg) { return pg.getTextContent(); }); })).then(function (contents) {
+        var rows = [];
+        contents.forEach(function (tc) {
+          var lines = {};
+          tc.items.forEach(function (it) { if (!it.str || !it.str.trim()) return; var y = Math.round(it.transform[5] / 3); (lines[y] = lines[y] || []).push({ x: it.transform[4], w: it.width || 0, s: it.str }); });
+          Object.keys(lines).sort(function (a, b) { return b - a; }).forEach(function (y) {
+            var its = lines[y].sort(function (a, b) { return a.x - b.x; }), cells = [], cur = '', end = null;
+            its.forEach(function (it) { if (end !== null && it.x - end > 8) { cells.push(cur.trim()); cur = ''; } cur += (cur && end !== null && it.x - end > 1 ? ' ' : '') + it.s; end = it.x + it.w; });
+            if (cur.trim()) cells.push(cur.trim());
+            rows.push(cells);
+          });
+        });
+        return rows;
+      });
+    });
+  }
   /* Reads the file in the browser and keeps only name + month-day. */
   function readBirthdays(file) {
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return pdfRows(file).then(function (rows) {
+      var out = [], seen = {}, head = rows.findIndex(function (r) { return r.some(function (c) { return /birth/i.test(c); }); }), nc = -1, bc = -1;
+      if (head >= 0) { nc = rows[head].findIndex(function (c) { return /name/i.test(c); }); bc = rows[head].findIndex(function (c) { return /birth/i.test(c); }); }
+      rows.forEach(function (r, i) {
+        if (i <= head && head >= 0) return;
+        var md = '', name = '';
+        if (nc >= 0 && bc >= 0 && r.length === rows[head].length) { md = monthDay(r[bc]); name = r[nc]; }
+        if (!md) { var di = r.findIndex(function (c) { return monthDay(c); }); if (di < 0) return; md = monthDay(r[di]); name = r.filter(function (c, j) { return j !== di && /[A-Za-z]{2,}/.test(c) && !/@|^\(?\d{3}\)?[ -.]?\d{3}/.test(c) && !monthDay(c); })[0] || ''; }
+        name = niceName(name.replace(/\s+\d+$/, ''));
+        if (name && md && !seen[name]) { seen[name] = 1; out.push({ name: name, md: md }); }
+      });
+      return out;
+    });
     var asRows = /\.xlsx?$/i.test(file.name)
       ? loadXlsx().then(function (X) { return file.arrayBuffer().then(function (buf) { var wb = X.read(buf, { cellDates: true }); return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }); }); })
       : file.text().then(parseCsv);
@@ -56,7 +97,7 @@
     });
   }
   function importBirthdays() {
-    var inp = h('input', { type: 'file', accept: '.csv,.xlsx,.xls,text/csv', style: 'display:none' });
+    var inp = h('input', { type: 'file', accept: '.pdf,.csv,.xlsx,.xls,application/pdf,text/csv', style: 'display:none' });
     inp.onchange = function () {
       var f = inp.files[0]; if (!f) return;
       readBirthdays(f).then(function (list) {
@@ -96,7 +137,7 @@
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], body = [];
     body.push(h('p', { style: 'margin:0' }, all.length ? done + ' of ' + all.length + ' visited in the last 12 months.' : 'No birthdays yet.'));
     body.push(h('button', { class: 'btn', onclick: function () { importBirthdays(); } }, all.length ? 'Update from a new export' : 'Import the ward birthday list'));
-    body.push(h('small', { class: 'muted' }, 'Pick the CSV or Excel export from LCR. Your browser reads it and keeps only names and birthdays (month and day).'));
+    body.push(h('small', { class: 'muted' }, 'Pick the PDF, CSV or Excel export from LCR. Your browser reads it and keeps only names and birthdays (month and day).'));
     MONTHS.forEach(function (mn, i) {
       var list = all.filter(function (b) { return +b.md.slice(0, 2) === i + 1; }); if (!list.length) return;
       body.push(h('div', { class: 'grp' }, mn + ' (' + list.length + ')'));
