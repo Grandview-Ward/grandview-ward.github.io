@@ -171,7 +171,8 @@
       'Help with tithing and donations when the finance clerk is away',
       'Process move-ins and move-outs (request and send records)',
       'Review the Quarterly Report with the bishop and submit it before the 15th after each quarter',
-      'Attend bishopric meetings and ward council; keep notes as assigned',
+      'Record the ward council minutes, and review them in bishopric meeting and at the next ward council',
+      'Attend bishopric meetings and ward council',
       'Oversee the membership and finance clerks'
     ]
   };
