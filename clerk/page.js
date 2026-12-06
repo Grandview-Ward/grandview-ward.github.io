@@ -43,6 +43,10 @@
     var qDue = y + '-' + ('0' + (q * 3 + 1)).slice(-2) + '-14';
     if (t > qDue) { py = y; pq = q + 1; qDue = (q === 3 ? y + 1 : y) + '-' + ('0' + ((q + 1) % 4 * 3 + 1)).slice(-2) + '-14'; } // past this one: the current quarter, due next quarter
     out.push({ kind: 'quarterly', period: py + '-Q' + pq, title: 'Quarterly Report · Q' + pq + ' ' + py, what: 'Review with the bishop and submit in LCR', due: qDue, rec: log('quarterly', py + '-Q' + pq) });
+    // Monthly financial statements: the bishop and a counselor review last month's in the first two weeks
+    var lm = new Date(y, m - 2, 1), lmKey = lm.getFullYear() + '-' + ('0' + (lm.getMonth() + 1)).slice(-2);
+    var reviewers = String((d.settings || {}).finReview || 'Bishop, Second Counselor');
+    if (reviewers.toLowerCase() !== 'off') out.push({ kind: 'finReview', period: lmKey, title: 'Financial statements \u00b7 ' + lm.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), what: 'Reviewed by ' + App.whoNames(d, reviewers) + ' in LCR', due: y + '-' + ('0' + m).slice(-2) + '-14', rec: log('finReview', lmKey) });
     // Year-end tithing: report by Jan 15, tax statements by Jan 31 (shown from December)
     var ty = m === 12 ? y : m === 1 ? y - 1 : null;
     if (ty) {
