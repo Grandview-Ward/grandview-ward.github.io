@@ -172,7 +172,7 @@
           return h('div', { class: 'row' + (off ? ' done' : ''), onclick: function () { edit(y); } },
             h('div', { style: 'width:72px;flex:none;font-weight:700' }, App.fmtTime(y.time)),
             h('div', { class: 'rt' }, h('b', null, y.activity), h('small', null, [y.leader && 'In charge: ' + y.leader, y.location, (y.length || 60) + ' min'].filter(Boolean).join(' · '))),
-            off ? h('span', { class: 'pill bad' }, 'Canceled') : y.eventId ? h('span', { class: 'pill good' }, 'On calendar') : null);
+            off ? h('span', { class: 'pill bad' }, 'Canceled') : y.churchUid ? h('span', { class: 'pill good' }, 'On Church calendar') : y.eventId ? h('span', { class: 'pill good' }, 'On calendar') : null);
         }) : h('button', { class: 'row', onclick: function () { edit({ date: date }); } },
           h('div', { class: 'rt' }, h('b', { style: 'color:var(--muted);font-weight:500' }, 'Not planned yet')), h('span', { class: 'btn sm primary' }, 'Plan')))];
     }
@@ -185,7 +185,11 @@
       weeks.map(card),
       past.length ? h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { showPast = !showPast; App.paint(); } }, showPast ? 'Hide past activities' : 'Past activities (' + past.length + ')') : null,
       showPast ? past.map(function (y) { return y.date; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 30).map(card) : null,
-      h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Default time, length and place are in Settings. Each planned activity is added to the bishopric Google Calendar; canceling removes it.')
+      h('button', { class: 'btn', style: 'justify-self:center', onclick: function (e) {
+        e.target.disabled = true; App.toast('Checking the Church calendar\u2026');
+        App.call('ymChurchSync').then(function (r) { return App.load().then(function () { App.toast(!r.found ? 'The Church calendar isn\u2019t connected to the bishopric Google account' : (r.added.length || r.marked.length) ? r.added.length + ' added from the Church calendar, ' + r.marked.length + ' matched' : 'Already in sync'); }); }).catch(function (err) { App.toast(err.message, true); }).then(function () { e.target.disabled = false; });
+      } }, 'Sync with the Church calendar'),
+      h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Each planned activity goes on the bishopric Google Calendar. Every morning, Young Men activities on the Church calendar are pulled in too (matched to ones already planned here, never doubled). Default time, length and place are in Settings.')
     ]);
   });
 })();
