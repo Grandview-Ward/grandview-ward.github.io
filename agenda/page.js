@@ -41,9 +41,17 @@
         { k: 'meetingId', label: 'From meeting', type: 'select', options: function () {
           return [{ v: '', t: '—' }].concat((App.data().meetings || []).slice().sort(App.by('date', true)).slice(0, 20).map(function (m) { return { v: m.id, t: m.type + ' · ' + App.fmt(m.date) }; }));
         } },
+        { k: 'org', label: 'Give it to', type: 'select', options: [{ v: '', t: 'Bishopric (stays here)' }, 'Relief Society', 'Elders Quorum'], hint: 'Relief Society or Elders Quorum puts it on their list in the app (RS & EQ page).' },
         { k: 'done', label: 'Done', type: 'checkbox' }
       ],
-      onSave: function (o) { App.save('actions', o).then(function () { App.toast('Saved'); }); },
+      onSave: function (o) {
+        if (o.org) { // hand it to RS or EQ: it moves to their action list
+          App.save('orgactions', { org: o.org, task: o.task, owner: o.owner === App.me() ? '' : o.owner, due: o.due, done: o.done, from: o.meetingId ? 'Ward council' : 'Bishopric' })
+            .then(function () { if (a.id) App.remove('actions', a.id); App.toast('On the ' + o.org + ' list'); });
+          return;
+        }
+        App.save('actions', o).then(function () { App.toast('Saved'); });
+      },
       onDelete: function () { App.remove('actions', a.id); }
     });
   }
@@ -74,6 +82,10 @@
       if (mine.length) out.push(h('div', { class: 'grp' }, 'Yours (' + mine.length + ')'), h('div', { class: 'rows' }, mine.map(actionRow)));
       if (rest.length) out.push(h('div', { class: 'grp' }, (mine.length ? 'Everyone else' : 'Open') + ' (' + rest.length + ')'), h('div', { class: 'rows' }, rest.map(actionRow)));
       if (!open.length) out.push(h('p', { class: 'empty' }, 'No open action items.'));
+      var given = (d.orgactions || []).filter(function (a) { return a.done !== 'yes'; }).sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
+      if (given.length) out.push(h('div', { class: 'grp' }, 'Given to RS & EQ (' + given.length + ')'), h('div', { class: 'rows' }, given.map(function (a) {
+        return h('a', { class: 'row', href: '../rseq/', style: 'text-decoration:none;color:inherit' }, h('div', { class: 'rt' }, h('b', null, a.task), h('small', null, [a.org, a.owner, a.due && 'Due ' + App.fmt(a.due)].filter(Boolean).join(' \u00b7 '))), h('i', { class: 'go' }, '\u203a'));
+      })));
       var done = (d.actions || []).filter(function (a) { return a.done === 'yes'; }).sort(App.by('updated', true));
       if (done.length) {
         out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { showDone = !showDone; App.paint(); } }, showDone ? 'Hide done' : 'Show done (' + done.length + ')'));
