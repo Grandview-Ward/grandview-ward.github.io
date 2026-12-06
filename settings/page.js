@@ -85,6 +85,7 @@
         section('Executive secretary', 'Prayer repeat warning: ' + (s.prayerMonths || 6) + ' months \u00b7 training email ' + (s.trainingEmail === 'off' ? 'off' : 'on the 1st of the month'), function () {
           editSettings(s, 'Executive secretary', [
             { k: 'firesideEmail', label: 'Email the bishop about the quarterly youth fireside', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
+            { k: 'baptismEmail', label: '8-year-old baptism reminders (ward clerk and bishop, 6 weeks before)', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
             { k: 'tdStart', label: 'Tithing declaration from (MM-DD)', half: true, ph: '09-01' },
             { k: 'tdEnd', label: '…until (MM-DD)', half: true, ph: '12-15' },
             { k: 'tdEmail', label: 'Tithing declaration emails to the executive secretary', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
