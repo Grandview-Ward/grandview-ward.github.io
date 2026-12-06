@@ -35,6 +35,8 @@ var TABLES = {
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
   birthdays:  ['id', 'name', 'md', 'visited', 'notes', 'updated', 'by'], // ward birthday list: name and month-day only (no year, no contact info)
+  orgvisits:  ['id', 'org', 'date', 'time', 'family', 'visitors', 'purpose', 'status', 'notes', 'cancelReason', 'updated', 'by'], // Relief Society / Elders Quorum visits
+  orgactions: ['id', 'org', 'task', 'owner', 'due', 'done', 'from', 'notes', 'updated', 'by'],                             // Relief Society / Elders Quorum action items
   smvisit:    ['id', 'name', 'phone', 'notes', 'active', 'updated', 'by'],      // homebound members the young men take the sacrament to
   smassign:   ['id', 'date', 'person', 'who', 'done', 'notes', 'updated', 'by'], // who takes the sacrament to whom, each visit Sunday
   ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
@@ -196,8 +198,8 @@ var ROLE_ = '';
    The bishopric passcode sees everything. These limits are enforced here on the server, not just hidden in the app. */
 var ROLE_DEFS = {
   activities: { prop: 'ACTIVITY_PASSCODE', label: 'Relief Society & Elders Quorum',
-    pages: ['activities', 'welfare', 'calendar', 'handbook'],
-    read: ['activities', 'welfare', 'wardcal'], write: ['activities', 'welfare'], fns: [],
+    pages: ['rseq', 'activities', 'welfare', 'calendar', 'handbook'],
+    read: ['activities', 'welfare', 'wardcal', 'orgvisits', 'orgactions'], write: ['activities', 'welfare', 'orgvisits', 'orgactions'], fns: [],
     settings: ['wardName', 'stakeName'] },
   youngmen: { prop: 'YM_PASSCODE', label: 'Young Men advisers',
     pages: ['youngmen', 'calendar', 'handbook'],
