@@ -293,18 +293,25 @@
       .catch(function (e) { toast(e.message, true); load(); });
   }
 
-  function limited() { return !!(data && data.role === 'activities'); }
+  /* Limited sign-ins (RS & EQ, Young Men advisers) only get the pages for their calling; the server enforces the same. */
+  function limited() { return !!(data && data.role && data.role !== 'bishopric'); }
+  function pages() { return (data && data.pages) || ['activities', 'welfare']; }
+  var PAGE_NAMES = { activities: 'Activities', welfare: 'Welfare', calendar: 'Ward calendar', handbook: 'Handbook', youngmen: 'Young Men' };
 
   function paint() {
     if (!renderFn || !data) return;
-    if (limited()) { // auxiliary presidents only get the Activities page
-      if (curTab !== 'activities' && curTab !== 'welfare') { location.replace(BASE + 'activities/'); return; }
+    if (limited()) { // a limited sign-in only gets the pages for its calling
+      if (pages().indexOf(curTab) < 0) { location.replace(BASE + pages()[0] + '/'); return; }
       var bn = document.querySelector('.bnav'); if (bn) { bn.remove(); document.body.classList.remove('has-nav'); }
     }
     var root = document.getElementById('app');
     var y = window.scrollY;
     root.innerHTML = '';
     add(root, renderFn(data));
+    if (limited() && pages().length > 1) {
+      var top = root.querySelector('header.top'), pn = h('nav', { class: 'chips noprint', 'aria-label': 'Pages' }, pages().map(function (p) { return h('a', { class: 'chip', style: 'text-decoration:none', href: BASE + p + '/', 'aria-pressed': p === curTab ? 'true' : 'false' }, PAGE_NAMES[p] || p); }));
+      if (top && top.nextSibling) root.insertBefore(pn, top.nextSibling); else root.insertBefore(pn, root.firstChild);
+    }
     window.scrollTo(0, y);
   }
 
@@ -437,8 +444,8 @@
   function header(title, sub, opts) {
     opts = opts || {};
     return h('header', { class: 'top' },
-      h('a', { class: 'logo', href: limited() ? BASE + 'activities/' : BASE, 'aria-label': 'Home', html: LOGO }),
-      h('div', null, opts.back !== false && title ? h('a', { class: 'back', href: BASE }, '‹ Home') : null, h('h1', null, title || (W.name || 'Ward')), h('div', { class: 'sub' }, sub || (W.stake || ''))),
+      h('a', { class: 'logo', href: limited() ? BASE + pages()[0] + '/' : BASE, 'aria-label': 'Home', html: LOGO }),
+      h('div', null, opts.back !== false && title && !limited() ? h('a', { class: 'back', href: BASE }, '‹ Home') : null, h('h1', null, title || (W.name || 'Ward')), h('div', { class: 'sub' }, sub || (W.stake || ''))),
       limited() ? h('span') : h('a', { class: 'gear', href: BASE + 'settings/', 'aria-label': 'Settings', html: svg('settings') }));
   }
 
@@ -463,7 +470,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
