@@ -61,6 +61,9 @@
   App.start('agenda', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; openId = null; App.paint(); } }, t); };
     var out = [App.header('Agenda', 'Meetings & action items'),
+      h('div', { class: 'card noprint', style: 'display:flex;align-items:center;gap:10px;justify-content:space-between' },
+        h('div', null, h('b', null, 'Bishopric meeting minutes'), h('small', { class: 'muted', style: 'display:block' }, 'Kept in Google Drive (Bishopric Meeting \u203a Minutes). Decisions and assignments only.')),
+        h('button', { class: 'btn primary', onclick: function () { App.openMinutes('bishopric', App.nextSunday()); } }, 'Minutes')),
       h('div', { class: 'hd noprint' }, h('div', { class: 'chips' }, tabBtn('actions', 'Action items'), tabBtn('meetings', 'Meetings')),
         h('button', { class: 'btn primary', onclick: function () { tab === 'actions' ? editAction() : editMeeting(); } }, tab === 'actions' ? '+ Action item' : '+ Meeting'))];
 
