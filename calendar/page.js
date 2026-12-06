@@ -135,22 +135,22 @@
     list.reduce(function (p, e) { return p.then(function () { return App.call('save', 'wardcal', e); }); }, Promise.resolve())
       .then(function () { return App.load(); }).then(function () { App.toast('Added. Adjust the dates as they\u2019re set.'); });
   }
-  function yearCal(d, out) {
+  function yearCal(d, out, readOnly) {
     var all = App.wardYear(d, year), list = all.filter(function (x) { return !yOrg || x.org === yOrg; });
     var orgs = []; all.forEach(function (x) { if (orgs.indexOf(x.org) < 0) orgs.push(x.org); });
     var need = all.filter(function (x) { return x.needs && !x.reserved && x.date >= App.today(); }).length;
     var owner = App.whoNames(d, (d.settings || {}).calOwner || 'Ward Clerk');
     out.push(h('div', { class: 'hd' },
       h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: function () { year = String(+year - 1); App.paint(); } }, '\u2039'), h('button', { class: 'chip', 'aria-pressed': 'true' }, year), h('button', { class: 'chip', onclick: function () { year = String(+year + 1); App.paint(); } }, '\u203a')),
-      h('button', { class: 'btn primary', onclick: function () { editWard(); } }, '+ Event')));
-    out.push(h('div', { class: 'card', style: 'display:grid;gap:6px' },
+      readOnly ? h('span') : h('button', { class: 'btn primary', onclick: function () { editWard(); } }, '+ Event')));
+    if (!readOnly) out.push(h('div', { class: 'card', style: 'display:grid;gap:6px' },
       h('b', null, need ? need + ' upcoming event' + (need > 1 ? 's' : '') + ' not reserved yet' : 'Everything upcoming is reserved'),
       h('small', { class: 'muted' }, owner + ' keeps this calendar and enters each event in the Church calendar with the Grandview building as the location, which reserves the building. Mark it reserved here once it\u2019s in. He gets a Monday email for anything in the next 60 days that isn\u2019t.'),
       h('div', { class: 'chips' }, h('a', { class: 'btn sm', href: CHURCH_CAL, target: '_blank', rel: 'noopener' }, 'Open the Church calendar'))));
     if (orgs.length > 1) out.push(h('div', { class: 'chips' }, [h('button', { class: 'btn sm' + (yOrg ? '' : ' primary'), onclick: function () { yOrg = ''; App.paint(); } }, 'All')].concat(orgs.map(function (o) { return h('button', { class: 'btn sm' + (yOrg === o ? ' primary' : ''), onclick: function () { yOrg = o; App.paint(); } }, o); }))));
     if (!all.length) {
       out.push(h('p', { class: 'empty' }, 'Nothing on the ' + year + ' ward calendar yet.'));
-      out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { seedYear(year); } }, 'Start ' + year + ' from the Master Calendar (FHE, camps, parties\u2026)'));
+      if (!readOnly) out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { seedYear(year); } }, 'Start ' + year + ' from the Master Calendar (FHE, camps, parties\u2026)'));
       return;
     }
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], byM = {};
@@ -159,20 +159,25 @@
       out.push(h('div', { class: 'grp' }, MONTHS[+mm - 1]));
       out.push(h('div', { class: 'rows' }, byM[mm].map(function (x) {
         var past = x.date < App.today();
-        return h('div', { class: 'row', style: 'cursor:pointer' + (past ? ';opacity:.6' : ''), onclick: function () { if (x.src === 'wardcal') editWard(x.e); else if (x.src === 'activities') location.href = '../activities/'; } },
+        return h('div', { class: 'row', style: (readOnly ? '' : 'cursor:pointer') + (past ? ';opacity:.6' : ''), onclick: readOnly ? null : function () { if (x.src === 'wardcal') editWard(x.e); else if (x.src === 'activities') location.href = '../activities/'; } },
           h('div', { style: 'width:54px;flex:none;font-weight:700' }, App.fmt(x.date).replace(/^(\w+), \w+ (\d+).*$/, '$1 $2')),
           h('div', { class: 'rt' }, h('b', null, x.title), h('small', null, [x.org, x.e.time && App.fmtTime(x.e.time), x.owner, x.src === 'activities' ? 'from Activities' : ''].filter(Boolean).join(' \u00b7 '))),
-          !x.needs ? h('span', { class: 'pill' }, x.src === 'firesides' ? 'Fireside' : 'No building') : x.reserved ? h('button', { class: 'btn sm', style: 'color:var(--good)', onclick: function (ev) { ev.stopPropagation(); markReserved(x, false); } }, '\u2713 Reserved')
+          readOnly ? null : !x.needs ? h('span', { class: 'pill' }, x.src === 'firesides' ? 'Fireside' : 'No building') : x.reserved ? h('button', { class: 'btn sm', style: 'color:var(--good)', onclick: function (ev) { ev.stopPropagation(); markReserved(x, false); } }, '\u2713 Reserved')
             : past ? h('span', { class: 'pill' }, 'Past') : h('button', { class: 'btn sm primary', onclick: function (ev) { ev.stopPropagation(); window.open(CHURCH_CAL, '_blank'); markReserved(x, true); } }, 'Reserve'));
       })));
     });
-    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Reserve opens the Church calendar and checks it off here. Relief Society, Elders Quorum and ward activities added on the Activities page show up here too.'));
+    if (!readOnly) out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Reserve opens the Church calendar and checks it off here. Relief Society, Elders Quorum and ward activities added on the Activities page show up here too.'));
   }
 
   var data = {};
   App.start('calendar', function (d) {
     data = d || {};
     var viewBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': view === k ? 'true' : 'false', onclick: function () { view = k; App.paint(); } }, t); };
+    if (App.limited()) { // RS/EQ and Young Men advisers: the yearly ward calendar, to look at only
+      var ro = [App.header('Ward calendar', 'Yearly ward calendar')];
+      yearCal(data, ro, true);
+      return ro;
+    }
     if (view === 'year') {
       var yo = [App.header('Calendar', 'Yearly ward calendar'), h('div', { class: 'chips' }, viewBtn('year', 'Yearly ward calendar'), viewBtn('live', 'Bishopric Google Calendar'))];
       yearCal(data, yo);
