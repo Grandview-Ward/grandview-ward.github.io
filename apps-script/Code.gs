@@ -94,6 +94,7 @@ var DEFAULT_SETTINGS = {
   youthCouncilWeeks: '2', // ward youth council: 2nd Sunday, right after church
   youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
   baptismEmail: 'on',            // 6 weeks before an 8th birthday: email the ward clerk (form) and bishop (interview)
+  finReview: 'Bishop, Second Counselor', // monthly financial statement review: names or roles (comma separated); 'off' to stop
   tdStart: '09-01',              // tithing declaration season (month-day): from
   tdEnd: '12-15',                //   ...to (bishop finalizes by Dec 15)
   tdEmail: 'on',                 // emails to the executive secretary about tithing declaration
@@ -601,6 +602,7 @@ function dailyReminders() {
   if (s.trainingEmail !== 'off' && today_().slice(8) !== '01' && isCouncilEve_(s)) { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email (council): ' + err); } }
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
   if (s.baptismEmail !== 'off') { try { baptismReminders_(s); } catch (err) { console.error('Baptism reminder: ' + err); } }
+  if (String(s.finReview || '').toLowerCase() !== 'off' && today_().slice(8) === '01') { try { finReviewEmail_(s); } catch (err) { console.error('Finance review email: ' + err); } }
   if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
   if (s.youthInterviewEmail !== 'off' && today_().slice(8) === '01') { try { youthInterviewEmails_(s); } catch (err) { console.error('Youth interview email: ' + err); } }
   if (s.firesideEmail !== 'off') { try { firesideReminders_(); } catch (err) { console.error('Fireside reminder: ' + err); } }
@@ -658,6 +660,25 @@ function baptismReminders_(s) {
     }
   });
   return sent;
+}
+
+/* ------------------------------------------------------------------ monthly financial statements */
+
+/** On the 1st: remind the bishop and the counselor he works with to review last month's financial statements. */
+function finReviewEmail_(s) {
+  var want = String(s.finReview || 'Bishop, Second Counselor').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  var to = rows_('people').filter(function (p) {
+    return p.email && (want.indexOf(String(p.name || '').trim().toLowerCase()) >= 0 || want.indexOf(String(p.role || '').trim().toLowerCase()) >= 0);
+  });
+  if (!to.length) return null;
+  var d = parseDate_(today_()), last = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  var month = Utilities.formatDate(last, tz_(), 'MMMM yyyy');
+  GmailApp.sendEmail(to.map(function (p) { return p.email; }).join(','), 'Review the ' + month + ' financial statements',
+    to.map(function (p) { return p.name; }).join(' and ') + ',\n\nA monthly reminder to review the ward\u2019s financial statements for ' + month +
+    ' together in LCR (Finance): the unit financial statement and the expense details. Look over the budget, fast offerings and any expenses that need attention.\n\n' +
+    'Once you\u2019ve reviewed them, mark it done on the Ward Clerk page (Tithing & reports): https://grandview-ward.github.io/clerk/\n\n' + s.wardName + ' ward app',
+    { name: s.wardName + ' Bishopric' });
+  return to.map(function (p) { return p.name; });
 }
 
 /* ------------------------------------------------------------------ tithing declaration (executive secretary) */
