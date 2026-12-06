@@ -334,6 +334,94 @@
     }
   }
 
+  /* ---------- children: 8-year-old baptisms and 11-year-olds leaving Primary ---------- */
+  function editChild(c) {
+    App.form({
+      title: c && c.id ? c.name : 'Add child', value: c || {},
+      fields: [
+        { k: 'name', label: 'Name', required: true },
+        { k: 'birthday', label: 'Birthday', type: 'date', required: true, half: true },
+        { k: 'gender', label: 'Gender', type: 'select', options: ['', 'M', 'F'], half: true },
+        { k: 'parent', label: 'Parent / head of house', half: true },
+        { k: 'phone', label: 'Phone', type: 'tel', half: true },
+        { k: 'email', label: 'Email', type: 'email' },
+        { k: 'formReady', label: 'Baptism form printed and signed (date)', type: 'date', half: true },
+        { k: 'recorded', label: 'Recorded in LCR (date)', type: 'date', half: true },
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }
+      ],
+      onSave: function (o) { App.save('children', o).then(function () { App.toast('Saved'); }); },
+      onDelete: c && c.id ? function () { App.remove('children', c.id); } : null
+    });
+  }
+  function pasteChildren() {
+    var ta = h('textarea', { class: 'in', rows: 10, placeholder: 'Sam Example | 2019-05-09 | M | Example, Pat\nJane Example | 6/2/2019 | F' });
+    App.sheet('Paste children', h('div', { class: 'field' }, h('label', null, 'One per line: name | birthday | M or F | parent | phone | email'), ta,
+      h('div', { class: 'hint' }, 'Birthday as YYYY-MM-DD or M/D/YYYY. Add the 7-year-olds (for baptism) and 10/11-year-olds (leaving Primary). A name already on the list is updated.')),
+      function (close) {
+        return [h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: function (e) {
+          if (!ta.value.trim()) return;
+          e.target.disabled = true; e.target.textContent = 'Adding\u2026';
+          App.call('importChildren', ta.value.replace(/\t/g, ' | ')).then(function (added) { close(); App.toast(added.length + ' children saved'); App.load(); })
+            .catch(function (err) { e.target.disabled = false; e.target.textContent = 'Add'; App.toast(err.message, true); });
+        } }, 'Add')];
+      });
+  }
+  function bookChild(d, c, kind, eight) {
+    var s = d.settings || {}, slot = openSlot(d);
+    App.form({
+      title: (kind === 'baptism' ? 'Baptism interview' : '11-year-old interview') + ' \u00b7 ' + c.name,
+      value: { date: slot.date, time: slot.time, length: '15', interviewer: kind === 'baptism' ? bishop() : bishop(), location: 'Bishop\u2019s office' },
+      fields: [
+        { k: 'date', label: 'Date', type: 'date', required: true, half: true },
+        { k: 'time', label: 'Time', type: 'time', required: true, half: true },
+        { k: 'interviewer', label: 'With', type: 'select', options: function () { return App.people(kind === 'baptism' ? /bishop|counselor/i : /bishop|counselor/i); }, half: true },
+        { k: 'length', label: 'Minutes', type: 'select', options: ['10', '15', '20', '30'], half: true },
+        { k: 'location', label: 'Where' }
+      ],
+      extra: h('div', { class: 'hint' }, (kind === 'baptism' ? 'Turns 8 on ' + App.fmt(eight) + '. A parent or another adult should be present.' : 'Moving from Primary in January. A parent or another adult should be present.') + (c.parent ? ' \u00b7 parent: ' + c.parent : '') + (c.phone ? ' \u00b7 ' + c.phone : '')),
+      onSave: function (o) {
+        App.save('interviews', Object.assign(o, { person: c.name, type: kind === 'baptism' ? 'Baptism interview' : '11-year-old interview', status: 'Scheduled', notes: kind === 'baptism' ? 'Baptism interview (8-year-old of record)' : 'Leaving Primary' })).then(function () {
+          App.toast(s.calendar === 'off' ? 'Booked' : 'Booked and on the calendar');
+        });
+      }
+    });
+  }
+  function setBaptism(d, x) {
+    var sat = x.eight; while (App.parse(sat).getDay() !== 6) sat = addDays(sat, 1);
+    if (sat < App.today()) { sat = App.today(); while (App.parse(sat).getDay() !== 6) sat = addDays(sat, 1); }
+    editOrd(x.bap || { kind: 'Baptism (8-year-old)', person: x.c.name, date: sat, status: 'Planned', notes: 'Confirm the next Sunday (add a Confirmation so it shows on the program).' });
+  }
+  function children(d, out) {
+    var ci = App.childItems(d), t = App.today();
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Baptisms \u00b7 turning 8'), h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: pasteChildren }, 'Paste list'), h('button', { class: 'btn primary', onclick: function () { editChild(); } }, '+ Child'))));
+    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'Six weeks before each 8th birthday the ward clerk prints the Baptism and Confirmation form for a parent to sign, and the bishop interviews the child. After the baptism and confirmation the clerk records them in LCR. Reminders go to the ward clerk and the bishop.'));
+    out.push(ci.baptisms.length ? h('div', { class: 'rows' }, ci.baptisms.map(function (x) {
+      var step = function (s) {
+        var mark = s.done ? '\u2713' : s.late ? '!' : '\u25cb';
+        var col = s.done ? 'var(--good)' : s.late ? 'var(--bad)' : s.now ? 'var(--warn)' : 'var(--muted)';
+        var act = null;
+        if (!s.done && s.k === 'form') act = h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); App.save('children', Object.assign({}, x.c, { formReady: t })).then(function () { App.toast('Form marked ready'); }); } }, 'Done');
+        if (!s.done && s.k === 'interview') act = s.booked ? h('small', null, App.fmt(s.booked.date).replace(/^\w+, /, '') + (s.booked.time ? ' ' + App.fmtTime(s.booked.time) : '')) : h('button', { class: 'btn sm' + (s.now ? ' primary' : ''), onclick: function (e) { e.stopPropagation(); bookChild(d, x.c, 'baptism', x.eight); } }, 'Book');
+        if (s.k === 'date') act = h('button', { class: 'btn sm' + (!s.done && s.now ? ' primary' : ''), onclick: function (e) { e.stopPropagation(); setBaptism(d, x); } }, s.done ? App.fmt(x.bap.date).replace(/^\w+, /, '') : 'Set date');
+        if (!s.done && s.k === 'record' && x.baptized) act = h('button', { class: 'btn sm primary', onclick: function (e) { e.stopPropagation(); App.save('children', Object.assign({}, x.c, { recorded: t })).then(function () { App.toast('Recorded'); }); } }, 'Done');
+        return h('div', { style: 'display:flex;align-items:center;gap:8px;padding-top:6px;border-top:1px solid var(--line)' },
+          h('b', { style: 'width:16px;text-align:center;color:' + col }, mark),
+          h('div', { style: 'flex:1;min-width:0' }, h('small', { style: 'display:block' }, s.label), h('small', { class: 'muted', style: 'display:block' }, s.who + (s.done ? '' : ' \u00b7 by ' + App.fmt(s.due).replace(/^\w+, /, '')))), act);
+      };
+      return h('div', { class: 'row', style: 'display:grid;gap:4px;align-items:stretch' },
+        h('div', { style: 'display:flex;justify-content:space-between;gap:8px;cursor:pointer', onclick: function () { editChild(x.c); } },
+          h('b', null, x.c.name), h('small', { class: 'muted' }, 'Turns 8 ' + App.fmt(x.eight).replace(/^\w+, /, '') + (x.left >= 0 ? ' \u00b7 ' + x.left + ' days' : ''))),
+        x.steps.map(step));
+    })) : h('p', { class: 'empty' }, 'No children turning 8 in the next year. Paste the 7-year-olds from LCR.'));
+    out.push(h('div', { class: 'hd' }, h('h2', null, '11-year-olds \u00b7 leaving Primary')));
+    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'A member of the bishopric meets with each 11-year-old as they move from Primary to the deacons quorum or a Young Women class in January of the year they turn 12.'));
+    out.push(ci.primary.length ? h('div', { class: 'rows' }, ci.primary.map(function (x) {
+      return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editChild(x.c); } },
+        h('div', { class: 'rt' }, h('b', null, x.c.name), h('small', null, ['Turns 12 in ' + x.y12, x.c.gender === 'M' ? 'deacons quorum' : x.c.gender === 'F' ? 'Young Women' : '', x.c.parent].filter(Boolean).join(' \u00b7 '))),
+        x.done ? h('span', { class: 'pill good' }, 'Done') : x.appt ? h('span', { class: 'pill good' }, 'Booked ' + App.fmt(x.appt.date).replace(/^\w+, /, '')) : h('button', { class: 'btn sm primary', onclick: function (e) { e.stopPropagation(); bookChild(d, x.c, 'primary'); } }, 'Book'));
+    })) : h('p', { class: 'empty' }, 'Paste the 10 and 11-year-olds from LCR to see who moves from Primary next January.'));
+  }
+
   /* ---------- tithing declaration: appointments Sept 1 - Dec 15, donor statements a week before ---------- */
   var tdShow = 'open';
   function tdSeason(d) {
@@ -574,6 +662,13 @@
         var L = tdList(d), st = L.filter(function (x) { return x.appt && !x.sent && !x.done && App.daysUntil(x.due) <= 7; }).length, ub = L.filter(function (x) { return !x.appt; }).length;
         return [st > 0 || ub > 0, 'Tithing declaration', (st ? st + ' donor statement' + (st > 1 ? 's' : '') + ' to send \u00b7 ' : '') + (ub ? ub + ' not booked \u00b7 ' : '') + App.daysUntil(se.to) + ' days left', 'tithing'];
       })(),
+      (function () {
+        var ci = App.childItems(d), n = 0, names = [];
+        ci.baptisms.forEach(function (x) { if (x.steps.some(function (s) { return s.now; })) { n++; names.push(x.c.name.split(' ')[0]); } });
+        var p = ci.primary.filter(function (x) { return !x.appt; }).length;
+        if (!n && !p) return null;
+        return [true, 'Children', [n && n + ' baptism' + (n > 1 ? 's' : '') + ' to prepare: ' + names.slice(0, 3).join(', '), p && p + ' eleven-year-old' + (p > 1 ? 's' : '') + ' to meet'].filter(Boolean).join(' \u00b7 '), 'children'];
+      })(),
       (function () { var yd = youthDue(d); return [yd.length > 0, 'Youth interviews', yd.length ? yd.length + ' to book: ' + yd.slice(0, 3).map(function (x) { return x.y.name.split(' ')[0] + ' (' + (x.role === 'Bishop' ? 'bishop' : x.role.replace(' Counselor', ' counselor').toLowerCase()) + ')'; }).join(', ') + (yd.length > 3 ? '\u2026' : '') : 'All booked', 'birthdays']; })()
     ]).filter(Boolean);
     out.push(h('div', { class: 'hd' }, h('h2', null, 'This week')));
@@ -588,13 +683,14 @@
   App.start('secretary', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('children', 'Baptisms & 11s'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
     else if (tab === 'youth') youthCouncil(d, out);
     else if (tab === 'birthdays') youthBirthdays(d, out);
     else if (tab === 'tithing') tithing(d, out);
+    else if (tab === 'children') children(d, out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
     else training(d, out);
