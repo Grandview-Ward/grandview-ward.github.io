@@ -507,7 +507,7 @@
     out.push(h('div', { class: 'hd' }, h('h2', null, 'Tithing declaration ' + se.y), h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: pasteHouseholds }, 'Paste list'), h('button', { class: 'btn primary', onclick: function () { editHousehold(); } }, '+ Household'))));
     out.push(h('div', { class: 'card', style: 'display:grid;gap:6px' },
       h('b', null, inSeason ? left + ' day' + (left === 1 ? '' : 's') + ' left \u00b7 the bishop finishes by ' + App.fmt(se.to) : t < se.from ? 'Season opens ' + App.fmt(se.from) : 'Season closed ' + App.fmt(se.to)),
-      h('small', null, 'The executive secretary coordinates tithing declaration appointments from ' + App.fmt(se.from).replace(/^\w+, /, '') + ' to ' + App.fmt(se.to).replace(/^\w+, /, '') + ', on the bishop\u2019s appointment nights, and sends each household its donor statement at least one week before their appointment.'),
+      h('small', null, 'The executive secretary coordinates tithing declaration appointments from ' + App.fmt(se.from).replace(/^\w+, /, '') + ' to ' + App.fmt(se.to).replace(/^\w+, /, '') + ', on the bishop\u2019s appointment nights, and the ward clerk sends each household its donor statement at least one week before their appointment.'),
       list.length ? h('small', null, h('b', null, booked + ' of ' + list.length), ' booked \u00b7 ', h('b', null, String(done)), ' done' + (stmts.length ? ' \u00b7 ' : ''), stmts.length ? h('b', { style: 'color:var(--warn)' }, stmts.length + ' statement' + (stmts.length > 1 ? 's' : '') + ' to send') : null) : null));
     var tabs = [['open', 'To do'], ['booked', 'Booked'], ['done', 'Done'], ['all', 'All']];
     out.push(h('div', { class: 'chips' }, tabs.map(function (b) { return h('button', { class: 'btn sm' + (tdShow === b[0] ? ' primary' : ''), onclick: function () { tdShow = b[0]; App.paint(); } }, b[1]); })));
@@ -524,7 +524,14 @@
       return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editHousehold(x.hh); } },
         h('div', { class: 'rt' }, h('b', null, x.hh.name), h('small', { style: x.late ? 'color:var(--bad)' : '' }, sub + (x.late ? ' (late)' : ''))), right);
     })) : h('p', { class: 'empty' }, list.length ? 'Nothing here.' : 'Add the ward\u2019s households (Paste list) to start booking.'));
-    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Donor statements come from LCR. Mark each one sent here so the reminders stop. Booked appointments go on the bishop\u2019s calendar. During the season the executive secretary gets an email each Monday with statements due that week and households not yet booked. Nothing about anyone\u2019s tithing is kept in this app.'));
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The ward clerk sends donor statements from LCR and marks them sent (here or on the Ward Clerk page). Booked appointments go on the bishop\u2019s calendar. During the season, each Monday, the executive secretary gets an email with households not yet booked and the ward clerk one with statements due that week. Nothing about anyone\u2019s tithing is kept in this app.'));
+  }
+
+  /* ---------- standing assignments ---------- */
+  function assignments(out) {
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Executive secretary assignments')));
+    out.push(h('div', { class: 'card' }, h('ol', { style: 'margin:0;padding-left:20px;display:grid;gap:8px' }, App.ASSIGNMENTS.secretary.map(function (x) { return h('li', null, x); }))));
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The ward clerk\u2019s assignments are on the Ward Clerk page.'));
   }
 
   /* ---------- set aparts ---------- */
@@ -683,7 +690,7 @@
   App.start('secretary', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('children', 'Baptisms & 11s'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('children', 'Baptisms & 11s'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'), tabBtn('assign', 'Assignments'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
@@ -691,6 +698,7 @@
     else if (tab === 'birthdays') youthBirthdays(d, out);
     else if (tab === 'tithing') tithing(d, out);
     else if (tab === 'children') children(d, out);
+    else if (tab === 'assign') assignments(out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
     else training(d, out);
