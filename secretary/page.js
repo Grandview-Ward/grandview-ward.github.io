@@ -247,6 +247,105 @@
     })) : h('p', { class: 'empty' }, 'Nothing coming up. Add youth baptisms, baby blessings, ordinations and Young Women advancement here.'));
   }
 
+  /* ---------- youth birthday interviews with the bishop ---------- */
+  var showAged = false;
+  function ymd(dt) { return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+  function addDays(iso, n) { var x = App.parse(iso); x.setDate(x.getDate() + n); return ymd(x); }
+  /* This birthday's interview: the birthday it's for, how old they turn, and any interview booked within 2 months of it. */
+  function bdayInfo(d, y) {
+    var today = App.today(), b = y.birthday || '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return null;
+    var yr = +today.slice(0, 4), md = b.slice(5) === '02-29' ? '02-28' : b.slice(5);
+    var target = yr + '-' + md;
+    var from = (d.settings || {}).youthInterviewsFrom || '2026-12-01'; // birthdays before tracking started don't count
+    if (addDays(target, 45) < today || target < from) target = (yr + 1) + '-' + md;
+    var appt = (d.interviews || []).filter(function (i) {
+      return key(i.person) === key(y.name) && /youth/i.test(i.type || '') && !/cancel/i.test(i.status || '') && i.date >= addDays(target, -60) && i.date <= addDays(target, 60);
+    }).sort(App.by('date'))[0];
+    var until = App.daysUntil(target);
+    var st = appt ? (appt.date < today || /done/i.test(appt.status || '') ? 'done' : 'booked') : until < 0 ? 'overdue' : until <= 30 ? 'due' : 'later';
+    return { target: target, turning: +target.slice(0, 4) - +b.slice(0, 4), appt: appt, until: until, st: st };
+  }
+  function youthDue(d) { return (d.youth || []).map(function (y) { return { y: y, i: bdayInfo(d, y) }; }).filter(function (x) { return x.i && x.i.turning <= 18 && (x.i.st === 'due' || x.i.st === 'overdue'); }); }
+  function bookYouth(d, y, info) {
+    var s = d.settings || {};
+    var sun = info.target; while (App.parse(sun).getDay()) sun = addDays(sun, -1);
+    if (sun < App.today()) sun = App.nextSunday();
+    App.form({
+      title: 'Birthday interview \u00b7 ' + y.name,
+      value: { date: sun, time: '', length: '15', interviewer: bishop(), location: 'Bishop\u2019s office' },
+      fields: [
+        { k: 'date', label: 'Date', type: 'date', required: true, half: true },
+        { k: 'time', label: 'Time', type: 'time', required: true, half: true },
+        { k: 'interviewer', label: 'With', type: 'select', options: function () { var p = App.people(/bishop/i); return p.length ? p : App.people(); }, half: true },
+        { k: 'length', label: 'Minutes', type: 'select', options: ['10', '15', '20', '30'], half: true },
+        { k: 'location', label: 'Where' }
+      ],
+      extra: h('div', { class: 'hint' }, 'Birthday ' + App.fmt(info.target) + ' (turning ' + info.turning + ')' + (y.phone ? ' \u00b7 ' + y.phone : '') + (y.parent ? ' \u00b7 parent: ' + y.parent : '')),
+      onSave: function (o) {
+        App.save('interviews', Object.assign(o, { person: y.name, type: 'Youth interview', status: 'Scheduled', notes: 'Annual birthday interview (turning ' + info.turning + ')' })).then(function () {
+          App.toast(s.calendar === 'off' ? 'Booked' : 'Booked and on the bishop\u2019s calendar');
+        });
+      }
+    });
+  }
+  function editYouthPerson(y) {
+    App.form({
+      title: y && y.id ? y.name : 'Add youth', value: y || {},
+      fields: [
+        { k: 'name', label: 'Name', required: true },
+        { k: 'birthday', label: 'Birthday', type: 'date', required: true, half: true },
+        { k: 'org', label: 'Group', type: 'select', options: ['', 'Young Men', 'Young Women'], half: true },
+        { k: 'phone', label: 'Phone', type: 'tel', half: true },
+        { k: 'parent', label: 'Parent (name / phone)', half: true },
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }
+      ],
+      onSave: function (o) { App.save('youth', o).then(function () { App.toast('Saved'); }); },
+      onDelete: y && y.id ? function () { App.remove('youth', y.id); } : null
+    });
+  }
+  function pasteYouth() {
+    var ta = h('textarea', { class: 'in', rows: 10, placeholder: 'Sam Example | 2013-04-15 | Young Men | 208-555-1234\nJane Example | 1/24/2013 | Young Women' });
+    App.sheet('Paste youth birthdays', h('div', { class: 'field' }, h('label', null, 'One per line: name | birthday | Young Men or Young Women | phone'), ta,
+      h('div', { class: 'hint' }, 'Birthday as YYYY-MM-DD or M/D/YYYY. Group and phone are optional. A name already on the list is updated.')),
+      function (close) {
+        return [h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', onclick: function (e) {
+          if (!ta.value.trim()) return;
+          e.target.disabled = true; e.target.textContent = 'Adding\u2026';
+          App.call('importYouth', ta.value.replace(/\t/g, ' | ')).then(function (added) { close(); App.toast(added.length + ' youth saved'); App.load(); })
+            .catch(function (err) { e.target.disabled = false; e.target.textContent = 'Add'; App.toast(err.message, true); });
+        } }, 'Add')];
+      });
+  }
+  function youthBirthdays(d, out) {
+    var all = (d.youth || []).map(function (y) { return { y: y, i: bdayInfo(d, y) }; }).filter(function (x) { return x.i; });
+    var list = all.filter(function (x) { return x.i.turning <= 18; }).sort(function (a, b) { return a.i.target < b.i.target ? -1 : 1; });
+    var aged = all.filter(function (x) { return x.i.turning > 18; });
+    var due = list.filter(function (x) { return x.i.st === 'due' || x.i.st === 'overdue'; }).length;
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Youth birthday interviews'), h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: pasteYouth }, 'Paste list'), h('button', { class: 'btn primary', onclick: function () { editYouthPerson(); } }, '+ Youth'))));
+    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'Each youth meets with the bishop once a year around their birthday. Book it within a month of the birthday; it goes on the bishop\u2019s calendar.' + (due ? ' ' + due + ' to book now.' : '')));
+    var pill = function (x) {
+      var i = x.i;
+      if (i.st === 'done') return h('span', { class: 'pill good' }, 'Done ' + App.fmt(i.appt.date).replace(/^\w+, /, ''));
+      if (i.st === 'booked') return h('span', { class: 'pill good' }, 'Booked ' + App.fmt(i.appt.date).replace(/^\w+, /, '') + (i.appt.time ? ' ' + App.fmtTime(i.appt.time) : ''));
+      return h('button', { class: 'btn sm' + (i.st === 'later' ? '' : ' primary'), onclick: function (e) { e.stopPropagation(); bookYouth(d, x.y, i); } }, i.st === 'overdue' ? 'Book (late)' : 'Book');
+    };
+    out.push(list.length ? h('div', { class: 'rows' }, list.map(function (x) {
+      var i = x.i;
+      return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editYouthPerson(x.y); } },
+        h('div', { style: 'width:62px;flex:none;font-weight:700' }, App.fmt(i.target).replace(/^\w+, /, '')),
+        h('div', { class: 'rt' }, h('b', null, x.y.name), h('small', null, ['Turning ' + i.turning, x.y.org, i.st === 'due' ? 'in ' + i.until + ' day' + (i.until === 1 ? '' : 's') : i.st === 'overdue' ? 'birthday was ' + (-i.until) + ' days ago' : ''].filter(Boolean).join(' \u00b7 '))),
+        pill(x));
+    })) : h('p', { class: 'empty' }, 'No youth yet. Tap \u201cPaste list\u201d to add their birthdays.'));
+    if (aged.length) {
+      out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { showAged = !showAged; App.paint(); } }, (showAged ? 'Hide' : 'Turning 19 (') + (showAged ? '' : aged.length + ')')));
+      if (showAged) out.push(h('div', { class: 'rows' }, aged.map(function (x) {
+        return h('div', { class: 'row' }, h('div', { class: 'rt' }, h('b', null, x.y.name), h('small', null, 'Turning ' + x.i.turning + ' on ' + App.fmt(x.i.target) + '. No longer a youth interview.')),
+          h('button', { class: 'btn sm danger', onclick: function () { App.remove('youth', x.y.id); } }, 'Remove'));
+      })));
+    }
+  }
+
   /* ---------- set aparts ---------- */
   function setAparts(d, out) {
     var s = d.settings || {};
@@ -347,7 +446,8 @@
         return [now && !ok, 'Youth council' + (now ? ' this Sunday' : ''), now ? (ok ? 'Ready to print' : 'Conducting, prayers and spiritual thought needed') : 'Next one is ' + App.fmt(yd) + (ok ? ' (ready)' : ''), 'youth'];
       })(),
       [sa > 0, 'Set-apart appointments', sa + ' sustained and waiting to be set apart', 'callings'],
-      [tr > 0, 'Protecting Children and Youth', tr + ' to follow up', 'training']
+      [tr > 0, 'Protecting Children and Youth', tr + ' to follow up', 'training'],
+      (function () { var yd = youthDue(d); return [yd.length > 0, 'Youth birthday interviews', yd.length ? yd.length + ' to book with the bishop: ' + yd.slice(0, 3).map(function (x) { return x.y.name.split(' ')[0]; }).join(', ') + (yd.length > 3 ? '\u2026' : '') : 'All booked', 'birthdays']; })()
     ];
     out.push(h('div', { class: 'hd' }, h('h2', null, 'This week')));
     out.push(h('div', { class: 'rows' }, todo.map(function (t) {
@@ -361,11 +461,12 @@
   App.start('secretary', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
     else if (tab === 'youth') youthCouncil(d, out);
+    else if (tab === 'birthdays') youthBirthdays(d, out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
     else training(d, out);
