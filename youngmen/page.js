@@ -33,7 +33,7 @@
       fields: [
         { k: 'from', label: 'From', type: 'date', required: true, half: true },
         { k: 'to', label: 'To', type: 'date', required: true, half: true },
-        { k: 'youth', label: 'Young men, in order (one per line)', type: 'textarea', rows: 6, hint: 'They take turns, one each ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][+(s.ymTeachDay || 2)] + '.' },
+        { k: 'youth', label: 'Young men, in order (one per line)', type: 'textarea', rows: 6, hint: 'They take turns, one each ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][+(s.ymTeachDay || 2)] + (+(s.ymTeachDay || 2) === 0 ? ', skipping General Conference.' : '.') },
         { k: 'leaders', label: 'Leaders who also teach, in order (optional)', type: 'textarea', rows: 4, ph: leaders(d).map(function (l) { return l.name; }).join('\n'), hint: 'Leave blank to plan leaders week by week.' }
       ],
       onSave: function (o) {
