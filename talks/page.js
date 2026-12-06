@@ -19,11 +19,12 @@
 
   /* Fills in the topic (and notes, and the youth's name) from the schedule as the Sunday, order or youth box changes.
      Anything the user typed by hand is left alone. */
-  function wireSchedule(d, t, box) {
+  function wireSchedule(d, t, box, init) {
     var $ = function (k) { return document.getElementById('f_' + k); };
     var topic = $('topic'), notes = $('notes'), date = $('date'), youth = $('youth'), speaker = $('speaker'), minutes = $('minutes');
     if (!topic || !date) return;
-    var autoTopic = t.id ? null : topic.value, autoNotes = t.id ? null : notes.value, forced = null;
+    var autoTopic = t.id ? null : topic.value, autoNotes = t.id ? null : notes.value, forced = init || null;
+    if (init === 'youth' && youth) youth.checked = true;
     topic.addEventListener('input', function () { autoTopic = null; });
     notes.addEventListener('input', function () { autoNotes = null; });
     function part() {
@@ -59,7 +60,7 @@
     run(!t.id);
   }
 
-  function edit(t, d) {
+  function edit(t, d, part) {
     t = t || {};
     var box = h('div');
     App.form({
@@ -87,7 +88,7 @@
       },
       onDelete: function () { App.remove('talks', t.id); }
     });
-    wireSchedule(d, t, box);
+    wireSchedule(d, t, box, part);
   }
 
   function send(t, which) {
@@ -208,6 +209,60 @@
       });
   }
 
+  /* The whole year at a glance: each Sunday's Speaker 1 / Speaker 2 / youth topics and who has been assigned. */
+  var yearPast = false;
+  function slots(d, date, sc) {
+    var talks = (d.talks || []).filter(function (t) { return t.date === date; });
+    var adults = talks.filter(function (t) { return t.youth !== 'yes'; }).sort(function (a, b) { return (+a.order || 9) - (+b.order || 9); });
+    var taken = {}, pick = function (k) {
+      var key = trim(sc[k] || '').slice(0, 30).toLowerCase();
+      var m = key && adults.filter(function (t) { return !taken[t.id] && (t.topic || '').toLowerCase().indexOf(key) >= 0; })[0];
+      if (m) taken[m.id] = 1; return m;
+    };
+    var a = { s1: pick('s1'), s2: pick('s2') };
+    adults.forEach(function (t) { if (taken[t.id]) return; if (!a.s1) { a.s1 = t; taken[t.id] = 1; } else if (!a.s2) { a.s2 = t; taken[t.id] = 1; } });
+    a.extra = adults.filter(function (t) { return !taken[t.id]; });
+    a.youth = talks.filter(function (t) { return t.youth === 'yes'; })[0];
+    return a;
+  }
+  function yearView(d, out) {
+    var today = App.today(), month0 = today.slice(0, 7);
+    var all = (d.topics || []).filter(function (t) { return t.date; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var list = all.filter(function (t) { return yearPast || t.date.slice(0, 7) >= month0; });
+    var open = 0;
+    var months = {};
+    list.forEach(function (sc) { (months[sc.date.slice(0, 7)] = months[sc.date.slice(0, 7)] || []).push(sc); });
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    Object.keys(months).sort().forEach(function (ym) {
+      out.push(h('div', { class: 'grp' }, MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4)));
+      out.push(h('div', { class: 'rows' }, months[ym].map(function (sc) {
+        var fast = /fast/i.test(sc.kind || sc.topic || '');
+        var a = slots(d, sc.date, sc);
+        var line = function (k, label, text) {
+          var t = a[k], past = sc.date < today;
+          if (!t && !past) open++;
+          return h('div', { style: 'display:flex;gap:10px;align-items:flex-start;padding-top:6px;border-top:1px solid var(--line)' },
+            h('div', { style: 'flex:1;min-width:0' }, h('small', { style: 'display:block;font-weight:600' }, label), h('small', { class: 'muted', style: 'display:block' }, trim(text))),
+            t ? h('button', { class: 'btn sm', style: 'flex:none', onclick: function () { edit(t, d); } }, t.speaker, ' ', t.sentAt ? '\u2713' : '')
+              : past ? null : h('button', { class: 'btn sm primary', style: 'flex:none', onclick: function () { edit({ date: sc.date, order: k === 's2' ? '2' : k === 's1' ? '1' : '' }, d, k); } }, 'Assign'));
+        };
+        return h('div', { class: 'row', style: 'display:grid;gap:4px;align-items:stretch' + (sc.date < today ? ';opacity:.6' : '') },
+          h('div', { style: 'display:flex;justify-content:space-between;gap:8px;cursor:pointer', onclick: function () { editTopic(sc); } },
+            h('b', null, App.fmt(sc.date).replace(/^\w+, /, '') + ' \u00b7 ' + (fast ? 'Fast & testimony meeting' : sc.topic)),
+            h('small', { class: 'muted', style: 'text-align:right' }, fast ? '' : sc.kind || '')),
+          fast ? null : sc.s1 ? line('s1', 'Speaker 1', sc.s1) : null,
+          fast ? null : sc.s2 ? line('s2', 'Speaker 2', sc.s2) : null,
+          !fast && !sc.s1 ? line('s1', 'Speaker', sc.topic) : null,
+          sc.youthTopic ? line('youth', 'Youth' + (sc.youthName ? ' \u00b7 ' + sc.youthName : ''), sc.youthTopic) : null,
+          a.extra.map(function (t) { return h('small', null, 'Also speaking: ', h('b', null, t.speaker), t.topic ? ' \u00b7 ' + t.topic : ''); }));
+      })));
+    });
+    if (!all.length) out.push(h('p', { class: 'empty' }, 'No topic schedule yet.'));
+    out.splice(out.length - Object.keys(months).length * 2, 0,
+      h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, open ? open + ' speaking spots still need someone. Tap Assign to pick a speaker; the topic fills in for you.' : 'Every spot has a speaker.'));
+    if (all.some(function (t) { return t.date.slice(0, 7) < month0; })) out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { yearPast = !yearPast; App.paint(); } }, yearPast ? 'Hide earlier months' : 'Show earlier months'));
+  }
+
   function status(t) {
     if (t.remindedAt) return h('span', { class: 'pill good' }, 'Reminded');
     if (t.sentAt) return h('span', { class: 'pill good' }, 'Invited');
@@ -217,8 +272,9 @@
   App.start('talks', function (d) {
     if (q && !opened) { opened = true; setTimeout(function () { edit({ date: q[1] }, d); }, 50); }
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
-    var out = [App.header('Talks', 'Topics & speaker invites'), h('div', { class: 'hd' }, h('div', { class: 'chips' }, tabBtn('assign', 'Speakers'), tabBtn('topics', 'Topic list'), tabBtn('history', 'Who has spoken')),
+    var out = [App.header('Talks', 'Topics & speaker invites'), h('div', { class: 'hd' }, h('div', { class: 'chips' }, tabBtn('assign', 'Speakers'), tabBtn('year', 'Year schedule'), tabBtn('topics', 'Topic list'), tabBtn('history', 'Who has spoken')),
       tab === 'assign' ? h('button', { class: 'btn primary', onclick: function () { edit({ date: App.nextSunday() }, d); } }, '+ Speaker')
+        : tab === 'year' ? null
         : tab === 'history' ? h('button', { class: 'btn', onclick: pastBulk }, 'Paste past speakers')
         : h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: bulk }, 'Paste list'), h('button', { class: 'btn primary', onclick: function () { editTopic(); } }, '+ Topic')))];
 
@@ -244,6 +300,8 @@
       out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, +days ? 'Speakers who got an invite get an automatic reminder ' + days + ' days before their talk.' : 'Automatic reminders are off (Settings).'));
     } else if (tab === 'history') {
       history(d, out);
+    } else if (tab === 'year') {
+      yearView(d, out);
     } else {
       var used = {}; (d.talks || []).forEach(function (t) { if (t.topic) used[t.topic.toLowerCase()] = t; });
       var topics = (d.topics || []).slice().sort(function (a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : 1; });
