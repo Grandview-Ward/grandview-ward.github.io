@@ -33,7 +33,10 @@ var TABLES = {
   youngmen:   ['id', 'date', 'time', 'length', 'activity', 'location', 'leader', 'status', 'notes', 'eventId', 'updated', 'by'],
   welfare:    ['id', 'blob', 'updated', 'by'], // locked: only encrypted text is stored here
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
-  activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by']
+  activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
+  ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
+  ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by'], // who teaches at Young Men each week
+  wardcal:    ['id', 'date', 'endDate', 'time', 'title', 'org', 'location', 'owner', 'reserve', 'reserved', 'notes', 'updated', 'by'] // yearly ward calendar
 };
 
 /* Ward activities (Relief Society, Elders Quorum, etc.) go on their own Google Calendar, not the bishopric one.
@@ -95,6 +98,9 @@ var DEFAULT_SETTINGS = {
   youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
   baptismEmail: 'on',            // 6 weeks before an 8th birthday: email the ward clerk (form) and bishop (interview)
   finReview: 'Bishop, Second Counselor', // monthly financial statement review: names or roles (comma separated); 'off' to stop
+  ymTeachDay: '2',               // Young Men teaching night (0=Sunday ... 2=Tuesday)
+  ymTeachRemind: '2',            // days before to email whoever is teaching (0 = off)
+  calOwner: 'Ward Clerk',        // keeps the yearly ward calendar and reserves the building in the Church calendar
   tdStart: '09-01',              // tithing declaration season (month-day): from
   tdEnd: '12-15',                //   ...to (bishop finalizes by Dec 15)
   tdEmail: 'on',                 // emails to the executive secretary about tithing declaration
@@ -403,6 +409,47 @@ var API = {
     return added;
   },
 
+  /** Fills a Young Men teaching rotation: every teaching day from `from` to `to`, the young men in turn (and, if given,
+      the leaders in turn alongside them). Weeks that already have a young man (or a leader) are left as they are.
+      Emails come from the youth list and the leaders list. */
+  ymRotation: function (who, opts) {
+    opts = opts || {};
+    var s = getSettings_(), dow = Number(s.ymTeachDay || 2);
+    var boys = (opts.youth || []).map(function (x) { return String(x).trim(); }).filter(Boolean);
+    var lead = (opts.leaders || []).map(function (x) { return String(x).trim(); }).filter(Boolean);
+    if (!boys.length && !lead.length) throw new Error('Add at least one name.');
+    var youth = {}; rows_('youth').forEach(function (y) { youth[talkName_(y.name)] = y; });
+    var mail = {}; rows_('people').concat(rows_('ymleaders')).forEach(function (p) { if (p.email) mail[talkName_(p.name)] = p.email; });
+    var prevParent = {}; rows_('ymteach').forEach(function (t) { if (t.parentEmail) prevParent[talkName_(t.name)] = t.parentEmail; if (t.email && !mail[talkName_(t.name)]) mail[talkName_(t.name)] = t.email; });
+    var have = rows_('ymteach'), d = parseDate_(opts.from || today_()), end = parseDate_(opts.to || opts.from), bi = Number(opts.youthStart || 0), li = Number(opts.leaderStart || 0), made = [];
+    while (d.getDay() !== dow) d.setDate(d.getDate() + 1);
+    for (; d <= end; d.setDate(d.getDate() + 7)) {
+      var date = Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
+      var week = have.filter(function (t) { return t.date === date; });
+      if (boys.length && !week.some(function (t) { return t.youth === 'yes'; })) {
+        var b = boys[bi++ % boys.length], y = youth[talkName_(b)] || {};
+        made.push(API.save(who, 'ymteach', { date: date, name: y.name || b, youth: 'yes', email: y.email || mail[talkName_(b)] || '', parentEmail: prevParent[talkName_(b)] || '', group: 'All' }));
+      }
+      if (lead.length && !week.some(function (t) { return t.youth !== 'yes'; })) {
+        var l = lead[li++ % lead.length];
+        made.push(API.save(who, 'ymteach', { date: date, name: l, youth: '', email: mail[talkName_(l)] || '', group: 'All' }));
+      }
+    }
+    return made;
+  },
+
+  /** Sends (or previews) the reminder to whoever is teaching at Young Men. */
+  ymTeachReminder: function (who, id, preview) {
+    var t = rows_('ymteach').filter(function (r) { return r.id === id; })[0];
+    if (!t) throw new Error('Not found');
+    var m = ymTeachEmail_(t, getSettings_());
+    if (preview) return m;
+    if (!m.to) throw new Error('Add an email for ' + t.name + (t.youth === 'yes' ? ' or a parent' : '') + ' first.');
+    GmailApp.sendEmail(m.to, m.subject, m.body, m.cc ? { name: m.fromName, cc: m.cc } : { name: m.fromName });
+    t.remindedAt = new Date().toISOString(); t.updated = t.remindedAt; t.by = who; upsert_('ymteach', t);
+    return t;
+  },
+
   /** Adds children from pasted lines: name | birthday | M/F | parent | phone | email. Existing names are updated. */
   importChildren: function (who, text) {
     var have = {}; rows_('children').forEach(function (x) { have[talkName_(x.name)] = x; });
@@ -603,6 +650,8 @@ function dailyReminders() {
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
   if (s.baptismEmail !== 'off') { try { baptismReminders_(s); } catch (err) { console.error('Baptism reminder: ' + err); } }
   if (String(s.finReview || '').toLowerCase() !== 'off' && today_().slice(8) === '01') { try { finReviewEmail_(s); } catch (err) { console.error('Finance review email: ' + err); } }
+  if (Number(s.ymTeachRemind || 0) > 0) { try { ymTeachReminders_(s); } catch (err) { console.error('YM teaching reminder: ' + err); } }
+  if (parseDate_(today_()).getDay() === 1) { try { calendarReminders_(s); } catch (err) { console.error('Calendar reminder: ' + err); } }
   if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
   if (s.youthInterviewEmail !== 'off' && today_().slice(8) === '01') { try { youthInterviewEmails_(s); } catch (err) { console.error('Youth interview email: ' + err); } }
   if (s.firesideEmail !== 'off') { try { firesideReminders_(); } catch (err) { console.error('Fireside reminder: ' + err); } }
@@ -660,6 +709,55 @@ function baptismReminders_(s) {
     }
   });
   return sent;
+}
+
+/* ------------------------------------------------------------------ Young Men teaching */
+
+function ymTeachEmail_(t, s) {
+  var first = String(t.name || '').replace(/^(brother|sister|bro\.?|sis\.?|elder)\s+/i, '').split(/\s+/)[0] || 'there';
+  var when = Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE, MMMM d') + ' at ' + clock_(s.ymTime || '19:00');
+  var youth = t.youth === 'yes';
+  var to = t.email || (youth ? t.parentEmail : '') || '';
+  var cc = youth && t.email && t.parentEmail ? t.parentEmail : '';
+  var body = 'Hi ' + first + ',\n\n' + 'Just a reminder that you\u2019re teaching at Young Men on ' + when + (s.ymLocation ? ' (' + s.ymLocation + ')' : '') + '.' +
+    (t.group && t.group !== 'All' ? '\nGroup: ' + t.group : '') + (t.topic ? '\nTopic: ' + t.topic : '') + (t.notes ? '\n\n' + t.notes : '') +
+    '\n\n' + (youth ? 'Plan for about 5\u201310 minutes. Share a scripture or a story, what it means to you, and your testimony. A leader is happy to help you prepare.' : 'Thank you for teaching our young men.') +
+    '\n\nThank you!\n' + s.wardName + ' Young Men';
+  return { to: to, cc: cc, subject: 'Reminder: you\u2019re teaching at Young Men ' + Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE'), body: (youth && !t.email && t.parentEmail ? 'Please pass this on to ' + first + '.\n\n' : '') + body, fromName: s.wardName + ' Young Men' };
+}
+
+/** Each morning: email whoever is teaching at Young Men, ymTeachRemind days before (once). */
+function ymTeachReminders_(s) {
+  var days = Number(s.ymTeachRemind || 0), now = parseDate_(today_()), sent = [];
+  rows_('ymteach').forEach(function (t) {
+    if (t.remindedAt || !t.date || !t.name) return;
+    var left = Math.round((parseDate_(t.date) - now) / 864e5);
+    if (left < 0 || left > days) return;
+    var m = ymTeachEmail_(t, s); if (!m.to) return;
+    GmailApp.sendEmail(m.to, m.subject, m.body, m.cc ? { name: m.fromName, cc: m.cc } : { name: m.fromName });
+    t.remindedAt = new Date().toISOString(); t.by = 'Automatic reminder'; upsert_('ymteach', t); sent.push(t.name);
+  });
+  return sent;
+}
+
+/* ------------------------------------------------------------------ yearly ward calendar */
+
+/** Mondays: the calendar owner (ward clerk by default) gets the events in the next 60 days that aren't entered and
+    reserved in the Church calendar yet, from the yearly ward calendar and the ward activities. */
+function calendarReminders_(s) {
+  var t = today_(), until = Utilities.formatDate(new Date(parseDate_(t).getTime() + 60 * 864e5), tz_(), 'yyyy-MM-dd');
+  var role = String(s.calOwner || 'Ward Clerk').trim().toLowerCase();
+  var to = rows_('people').filter(function (p) { return p.email && String(p.role || '').trim().toLowerCase() === role; }).map(function (p) { return p.email; });
+  if (!to.length) return null;
+  var list = rows_('wardcal').filter(function (e) { return e.reserve !== 'no' && !e.reserved && e.date >= t && e.date <= until; }).map(function (e) { return { date: e.date, title: e.title, org: e.org }; })
+    .concat(rows_('activities').filter(function (a) { return !/cancel/i.test(a.status || '') && !a.reserved && a.date >= t && a.date <= until; }).map(function (a) { return { date: a.date, title: a.title, org: a.org }; }))
+    .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  if (!list.length) return null;
+  GmailApp.sendEmail(to.join(','), 'Ward calendar: ' + list.length + ' event' + (list.length > 1 ? 's' : '') + ' to reserve',
+    'Hi,\n\nThese ward events in the next 60 days aren\u2019t on the Church calendar yet. Add each one to the ward calendar at calendar.churchofjesuschrist.org with the Grandview building as the location; that reserves the building and rooms.\n\n' +
+    list.map(function (e) { return '- ' + e.date + ': ' + e.title + (e.org ? ' (' + e.org + ')' : ''); }).join('\n') +
+    '\n\nThen mark each one reserved in the ward app: https://grandview-ward.github.io/calendar/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
+  return list.length;
 }
 
 /* ------------------------------------------------------------------ monthly financial statements */
