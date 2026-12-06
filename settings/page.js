@@ -103,6 +103,7 @@
           editSettings(s, 'Executive secretary', [
             { k: 'firesideEmail', label: 'Email the bishop about the quarterly youth fireside', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
             { k: 'baptismEmail', label: '8-year-old baptism reminders (ward clerk and bishop, 6 weeks before)', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
+            { k: 'calOwner', label: 'Who keeps the ward calendar (role)', type: 'select', options: ['Ward Clerk', 'Assistant Clerk', 'Executive Secretary', 'Other'], hint: 'Enters events in the Church calendar to reserve the building; gets a Monday email for anything not reserved in the next 60 days.' },
             { k: 'finReview', label: 'Monthly financial statement review (names or roles, or \u201coff\u201d)', ph: 'Bishop, Second Counselor', hint: 'Emailed on the 1st of each month to review last month\u2019s statements in LCR.' },
             { k: 'tdStart', label: 'Tithing declaration from (MM-DD)', half: true, ph: '09-01' },
             { k: 'tdEnd', label: '…until (MM-DD)', half: true, ph: '12-15' },
@@ -135,7 +136,9 @@
           editSettings(s, 'Young Men activities', [
             { k: 'ymTime', label: 'Start time', type: 'time', half: true },
             { k: 'ymLength', label: 'Minutes', type: 'select', options: ['45', '60', '75', '90', '120'], half: true },
-            { k: 'ymLocation', label: 'Usual place' }]);
+            { k: 'ymLocation', label: 'Usual place' },
+            { k: 'ymTeachDay', label: 'Teaching day', type: 'select', options: [{ v: '0', t: 'Sunday' }, { v: '2', t: 'Tuesday' }, { v: '3', t: 'Wednesday' }], half: true },
+            { k: 'ymTeachRemind', label: 'Remind teacher (days before)', type: 'select', options: ['0', '1', '2', '3', '5', '7'], half: true, hint: '0 turns the teaching reminder off.' }]);
         }),
         section('Ward activities sign-in', d.actPassSet ? 'On: RS and EQ presidents sign in with the activities passcode' : 'Not set: only the bishopric can add activities', function () {
           App.form({
