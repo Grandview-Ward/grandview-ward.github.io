@@ -149,8 +149,8 @@ function doPost(e) {
   catch (err) { return json_({ ok: false, error: 'Bad request' }); }
   try {
     var who = checkAuth_(req);
-    var fn = ROLE_ === 'activities' ? ACT_API[req.fn] : API[req.fn];
-    if (!fn && ROLE_ === 'activities' && API[req.fn]) return json_({ ok: false, error: 'This sign-in is only for ward activities.' });
+    var fn = ROLE_ === 'bishopric' ? API[req.fn] : limitedApi_(ROLE_)[req.fn];
+    if (!fn && ROLE_ !== 'bishopric' && API[req.fn]) return json_({ ok: false, error: 'This sign-in can\u2019t do that. Ask the bishopric.' });
     if (!fn) return json_({ ok: false, error: 'Unknown action: ' + req.fn });
     var data = fn.apply(null, [who].concat(req.args || []));
     return json_({ ok: true, data: data });
@@ -170,12 +170,12 @@ function checkAuth_(req) {
   var props = PropertiesService.getScriptProperties();
   var pass = props.getProperty('PASSCODE');
   if (!pass) throw new Error('AUTH:The app isn\'t set up yet: add a PASSCODE in Apps Script > Project Settings > Script Properties.');
-  var actPass = props.getProperty('ACTIVITY_PASSCODE');
   var cache = CacheService.getScriptCache();
   var fails = Number(cache.get('fails') || 0);
   if (fails >= 10) throw new Error('AUTH:Too many wrong passcodes. Wait 10 minutes and try again.');
   var given = String(req.pass || '');
-  var role = given === pass ? 'bishopric' : (actPass && given === actPass ? 'activities' : '');
+  var role = given === pass ? 'bishopric' : '';
+  if (!role) Object.keys(ROLE_DEFS).forEach(function (r) { var p = props.getProperty(ROLE_DEFS[r].prop); if (!role && p && given === p) role = r; });
   if (!role) {
     cache.put('fails', String(fails + 1), 600);
     throw new Error('AUTH:Wrong passcode.');
@@ -188,16 +188,44 @@ function checkAuth_(req) {
 
 var ROLE_ = '';
 
-/* What someone signed in with the activities passcode may do: see and edit ward activities, nothing else. */
-var ACT_API = {
-  all: function (who) {
-    var s = getSettings_();
-    return { role: 'activities', me: who, today: today_(), activities: rows_('activities'), welfare: rows_('welfare'), orgs: ACT_ORGS,
-      settings: { wardName: s.wardName, stakeName: s.stakeName }, actCal: actCalInfo_() };
-  },
-  save: function (who, kind, obj) { if (kind !== 'activities' && kind !== 'welfare') throw new Error('You can only edit ward activities.'); return API.save(who, kind, obj); },
-  remove: function (who, kind, id) { if (kind !== 'activities' && kind !== 'welfare') throw new Error('You can only edit ward activities.'); return API.remove(who, kind, id); }
+/* Limited sign-ins. Each has its own passcode (a script property) and sees only the lists and pages for its calling.
+   The bishopric passcode sees everything. These limits are enforced here on the server, not just hidden in the app. */
+var ROLE_DEFS = {
+  activities: { prop: 'ACTIVITY_PASSCODE', label: 'Relief Society & Elders Quorum',
+    pages: ['activities', 'welfare', 'calendar', 'handbook'],
+    read: ['activities', 'welfare', 'wardcal'], write: ['activities', 'welfare'], fns: [],
+    settings: ['wardName', 'stakeName'] },
+  youngmen: { prop: 'YM_PASSCODE', label: 'Young Men advisers',
+    pages: ['youngmen', 'calendar', 'handbook'],
+    read: ['youngmen', 'ymteach', 'ymleaders', 'wardcal', 'activities'], write: ['youngmen', 'ymteach', 'ymleaders'],
+    fns: ['ymTeachReminder', 'ymRotation', 'ymFsyTopics'],
+    settings: ['wardName', 'stakeName', 'ymTime', 'ymLength', 'ymLocation', 'ymTeachDay', 'ymTeachRemind'],
+    extra: function (out) {
+      // only the young men (no bishopric notes), and the bishopric's names and emails for the leaders list
+      out.youth = rows_('youth').filter(function (y) { return /young men/i.test(y.org || ''); }).map(function (y) { return { id: y.id, name: y.name, org: y.org, email: y.email, parent: y.parent, phone: y.phone }; });
+      out.people = rows_('people').filter(function (p) { return /^(bishop|first counselor|second counselor)$/i.test(String(p.role || '').trim()); }).map(function (p) { return { name: p.name, role: p.role, email: p.email }; });
+    } }
 };
+
+function limitedApi_(role) {
+  var def = ROLE_DEFS[role]; if (!def) return {};
+  var can = function (list, kind, msg) { if (list.indexOf(kind) < 0) throw new Error(msg || 'This sign-in can’t change that.'); };
+  var api = {
+    all: function (who) {
+      var s = getSettings_(), set = {};
+      def.settings.forEach(function (k) { set[k] = s[k]; });
+      var out = { role: role, roleLabel: def.label, pages: def.pages, readOnly: ['wardcal'], me: who, today: today_(), orgs: ACT_ORGS, settings: set };
+      def.read.forEach(function (t) { out[t] = rows_(t); });
+      if (role === 'activities') out.actCal = actCalInfo_();
+      if (def.extra) def.extra(out);
+      return out;
+    },
+    save: function (who, kind, obj) { can(def.write, kind); return API.save(who, kind, obj); },
+    remove: function (who, kind, id) { can(def.write, kind); return API.remove(who, kind, id); }
+  };
+  def.fns.forEach(function (f) { api[f] = API[f]; });
+  return api;
+}
 
 /* ------------------------------------------------------------------ API */
 
@@ -205,7 +233,7 @@ var API = {
   /** Everything the app needs in one call (the data is small). */
   all: function (who) {
     var out = { settings: getSettings_(), me: who, today: today_(), role: 'bishopric', orgs: ACT_ORGS, actCal: actCalInfo_(),
-      actPassSet: !!PropertiesService.getScriptProperties().getProperty('ACTIVITY_PASSCODE') };
+      actPassSet: !!PropertiesService.getScriptProperties().getProperty('ACTIVITY_PASSCODE'), ymPassSet: !!PropertiesService.getScriptProperties().getProperty('YM_PASSCODE') };
     Object.keys(TABLES).forEach(function (t) { out[t] = rows_(t); });
     return out;
   },
@@ -385,13 +413,18 @@ var API = {
   speakerAlerts: function (who, send) { return sendSpeakerAlerts_(!!send); },
 
   /** Sets (or clears, with an empty value) the separate passcode for Relief Society / Elders Quorum presidents. */
-  setActivityPasscode: function (who, code) {
+  setActivityPasscode: function (who, code) { return API.setRolePasscode(who, 'activities', code); },
+
+  /** Sets (or clears) the passcode for a limited sign-in (activities = RS & EQ, youngmen = Young Men advisers). */
+  setRolePasscode: function (who, role, code) {
+    var def = ROLE_DEFS[role]; if (!def) throw new Error('Unknown sign-in.');
     code = String(code || '').trim();
     var props = PropertiesService.getScriptProperties();
-    if (!code) { props.deleteProperty('ACTIVITY_PASSCODE'); return false; }
+    if (!code) { props.deleteProperty(def.prop); return false; }
     if (code.length < 6) throw new Error('Use at least 6 characters.');
-    if (code === props.getProperty('PASSCODE')) throw new Error('Use a different passcode than the bishopric one.');
-    props.setProperty('ACTIVITY_PASSCODE', code);
+    var others = ['PASSCODE'].concat(Object.keys(ROLE_DEFS).filter(function (r) { return r !== role; }).map(function (r) { return ROLE_DEFS[r].prop; }));
+    if (others.some(function (p) { return props.getProperty(p) === code; })) throw new Error('Use a passcode that\u2019s different from the other sign-ins.');
+    props.setProperty(def.prop, code);
     return true;
   },
 
