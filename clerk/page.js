@@ -228,10 +228,18 @@
     var tr = (d.training || []).map(function (t) { return { t: t, s: trainingStatus(t) }; }).filter(function (x) { return x.s.k !== 'ok'; });
     var nextCouncil = councilNext(d), wc = nextCouncil && councilAt(d, nextCouncil) || {};
     var trCheck = nextCouncil && App.daysUntil(nextCouncil) <= 6 && !wc.pcyReviewed;
+    var resv = App.toReserve(d, 60);
     var mfrom = (d.settings || {}).minutesFrom || '2026-12-01'; // tracking starts here; earlier meetings don't nag
     var mins = minuteItems(d).filter(function (x) { return x.date >= mfrom && (!x.written || !x.bish || !x.council); }).slice(0, 3);
-    var n = recs.length + sts.length + reps.length + mv.length + mins.length + (trCheck ? 1 : 0);
+    var n = recs.length + sts.length + reps.length + mv.length + mins.length + (trCheck ? 1 : 0) + resv.length;
     out.push(h('div', { class: 'hd' }, h('h2', null, n ? 'To do (' + n + ')' : 'All caught up')));
+    if (resv.length) {
+      out.push(h('div', { class: 'grp' }, 'Ward calendar \u00b7 reserve the building'));
+      out.push(h('div', { class: 'rows' }, resv.map(function (x) {
+        return h('div', { class: 'row' }, h('div', { class: 'rt' }, h('b', null, x.title), h('small', null, App.fmt(x.date) + ' \u00b7 ' + x.org)),
+          h('button', { class: 'btn sm primary', onclick: function () { window.open('https://www.churchofjesuschrist.org/calendar', '_blank'); App.save(x.src, Object.assign({}, x.e, { reserved: App.today() })).then(function () { App.toast('Marked reserved'); }); } }, 'Reserve'));
+      })));
+    }
     if (trCheck) {
       out.push(h('div', { class: 'grp' }, 'Protecting Children and Youth'));
       out.push(h('div', { class: 'rows' }, h('div', { class: 'row' },
