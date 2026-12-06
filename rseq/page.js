@@ -50,6 +50,97 @@
       onDelete: a.id ? function () { App.remove('orgactions', a.id); } : null
     });
   }
+  /* ---------- meals & compassionate service ---------- */
+  var REASONS = ['New baby', 'Surgery or illness', 'Funeral', 'Hard time', 'Other'];
+  function newMealPlan() {
+    App.form({
+      title: 'Start a meal sign-up', value: { org: org || 'Relief Society', start: App.today(), days: '5', every: '1', dropoff: '17:30' },
+      fields: [
+        { k: 'family', label: 'Meals for', required: true, ph: 'e.g. The Smith family' },
+        { k: 'reason', label: 'Why', type: 'select', options: REASONS, half: true },
+        { k: 'org', label: 'Organized by', type: 'select', options: ORGS, half: true },
+        { k: 'start', label: 'First meal', type: 'date', required: true, half: true },
+        { k: 'days', label: 'How many meals', type: 'select', options: ['1', '2', '3', '4', '5', '6', '7', '8', '10', '12', '14'], half: true },
+        { k: 'every', label: 'How often', type: 'select', options: [{ v: '1', t: 'Every day' }, { v: '2', t: 'Every other day' }, { v: 'mwf', t: 'Mon, Wed, Fri' }], half: true },
+        { k: 'dropoff', label: 'Drop-off time', type: 'time', half: true },
+        { k: 'notes', label: 'Notes for whoever brings a meal', type: 'textarea', rows: 2, ph: 'e.g. Family of 5, no nuts, leave it in the cooler on the porch' }
+      ],
+      onSave: function (o) {
+        var dates = [], x = App.parse(o.start), n = +o.days, guard = 0;
+        while (dates.length < n && guard++ < 60) {
+          if (o.every !== 'mwf' || [1, 3, 5].indexOf(x.getDay()) >= 0) dates.push(App.iso(x));
+          x.setDate(x.getDate() + (o.every === '2' ? 2 : 1));
+        }
+        App.toast('Setting up ' + dates.length + ' meals\u2026');
+        App.call('mealPlan', { org: o.org, family: o.family, reason: o.reason, dropoff: o.dropoff, notes: o.notes }, dates)
+          .then(function () { return App.load(); }).then(function () { App.toast('Ready. Fill in who\u2019s bringing each meal.'); })
+          .catch(function (e) { App.toast(e.message, true); });
+      }
+    });
+  }
+  function editSlot(sl, need) {
+    App.form({
+      title: need.family + ' \u00b7 ' + App.fmt(sl.date).replace(/, \d{4}$/, ''), value: sl,
+      fields: [
+        { k: 'who', label: 'Who\u2019s bringing it', ph: 'e.g. Sister Jones' },
+        { k: 'what', label: 'What they\u2019re bringing', ph: 'e.g. Lasagna and salad' },
+        { k: 'date', label: 'Date', type: 'date', required: true }
+      ],
+      onSave: function (o) { App.save('mealslots', o).then(function () { App.toast('Saved'); }); },
+      onDelete: sl.id ? function () { App.remove('mealslots', sl.id); } : null
+    });
+  }
+  function editNeed(need, slots) {
+    App.form({
+      title: need.family, value: need,
+      fields: [
+        { k: 'family', label: 'Meals for', required: true },
+        { k: 'reason', label: 'Why', type: 'select', options: REASONS, half: true },
+        { k: 'status', label: 'Status', type: 'select', options: ['Open', 'Done'], half: true },
+        { k: 'dropoff', label: 'Drop-off time', type: 'time', half: true },
+        { k: 'org', label: 'Organized by', type: 'select', options: ORGS, half: true },
+        { k: 'notes', label: 'Notes for whoever brings a meal', type: 'textarea', rows: 2 }
+      ],
+      onSave: function (o) { App.save('mealneeds', o).then(function () { App.toast('Saved'); }); },
+      onDelete: function () { slots.forEach(function (sl) { App.remove('mealslots', sl.id); }); App.remove('mealneeds', need.id); }
+    });
+  }
+  function shareText(need, slots) {
+    var lines = ['Meals for ' + need.family + (need.reason ? ' (' + need.reason.toLowerCase() + ')' : ''), need.dropoff ? 'Drop off by ' + App.fmtTime(need.dropoff) : '', need.notes || '', ''];
+    slots.forEach(function (sl) { lines.push(App.fmt(sl.date).replace(/, \d{4}$/, '') + ': ' + (sl.who ? sl.who + (sl.what ? ' (' + sl.what + ')' : '') : 'OPEN')); });
+    lines.push('', 'Reply if you can take an open day. Thank you!');
+    var text = lines.filter(function (l, i) { return l !== '' || i > 2; }).join('\n');
+    if (navigator.share) navigator.share({ text: text }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { App.toast('Copied. Paste it in a text or email.'); });
+  }
+  function meals(d) {
+    var needs = (d.mealneeds || []).filter(mine), out = [];
+    var open = needs.filter(function (n) { return n.status !== 'Done'; }), closed = needs.filter(function (n) { return n.status === 'Done'; });
+    out.push(h('div', { class: 'hd' }, h('h2', null, 'Meals & service'), h('button', { class: 'btn primary', onclick: newMealPlan }, '+ Meal sign-up')));
+    if (!open.length) out.push(h('p', { class: 'empty' }, 'No meal sign-ups right now. Start one for a new baby, surgery, funeral or hard time.'));
+    open.forEach(function (n) {
+      var slots = (d.mealslots || []).filter(function (sl) { return sl.need === n.id; }).sort(App.by('date'));
+      var filled = slots.filter(function (sl) { return sl.who; }).length;
+      out.push(h('div', { class: 'card', style: 'display:grid;gap:8px' },
+        h('div', { style: 'display:flex;align-items:center;gap:8px' },
+          h('div', { style: 'flex:1;cursor:pointer', onclick: function () { editNeed(n, slots); } }, h('b', null, n.family), h('small', { class: 'muted', style: 'display:block' }, [n.reason, org ? '' : n.org, n.dropoff && 'drop off ' + App.fmtTime(n.dropoff), filled + ' of ' + slots.length + ' filled'].filter(Boolean).join(' \u00b7 '))),
+          h('button', { class: 'btn sm', onclick: function () { shareText(n, slots); } }, 'Share')),
+        n.notes ? h('small', { style: 'font-style:italic' }, n.notes) : null,
+        h('div', { class: 'rows' }, slots.map(function (sl) {
+          return h('button', { class: 'row' + (sl.date < App.today() ? ' done' : ''), onclick: function () { editSlot(sl, n); } },
+            h('div', { style: 'width:64px;flex:none;font-weight:700;font-size:.9rem' }, App.fmt(sl.date).replace(/^(\w+), \w+ (\d+).*$/, '$1 $2')),
+            h('div', { class: 'rt' }, h('b', null, sl.who || 'Open'), sl.what ? h('small', null, sl.what) : null),
+            sl.who ? null : h('span', { class: 'pill warn' }, 'Needs someone'));
+        }).concat([h('button', { class: 'row', onclick: function () { var last = slots.length ? App.parse(slots[slots.length - 1].date) : App.parse(App.today()); last.setDate(last.getDate() + 1); editSlot({ need: n.id, date: App.iso(last) }, n); } }, h('div', { class: 'rt' }, h('small', null, '+ Add a day')))]))));
+    });
+    if (closed.length) {
+      out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { showDone = !showDone; App.paint(); } }, showDone ? 'Hide finished' : 'Finished (' + closed.length + ')'));
+      if (showDone) out.push(h('div', { class: 'rows' }, closed.map(function (n) { return h('button', { class: 'row done', onclick: function () { editNeed(n, (d.mealslots || []).filter(function (sl) { return sl.need === n.id; })); } }, h('div', { class: 'rt' }, h('b', null, n.family), h('small', null, n.reason || ''))); })));
+    }
+    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Share sends the list with the open days so sisters and brothers can volunteer by text. Keep health details out; just what someone bringing a meal needs to know.'));
+    return out;
+  }
+
   function visitRow(v) {
     var done = /done/i.test(v.status || ''), off = /cancel/i.test(v.status || '');
     return h('button', { class: 'row' + (done || off ? ' done' : ''), onclick: function () { editVisit(v); } },
@@ -86,7 +177,7 @@
       return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editAction(a); } },
         h('input', { type: 'checkbox', style: 'width:22px;height:22px;flex:none', 'aria-label': 'Done', onclick: function (e) { e.stopPropagation(); App.save('orgactions', Object.assign({}, a, { done: 'yes' })).then(function () { App.toast('Done'); }); } }),
         h('div', { class: 'rt' }, h('b', null, a.task), h('small', null, [org ? '' : a.org, a.owner, a.due && 'Due ' + App.fmt(a.due).replace(/, \d{4}$/, '')].filter(Boolean).join(' · '))),
-        late ? h('span', { class: 'pill bad' }, 'Late') : a.from === 'Bishopric' || a.from === 'Ward council' ? h('span', { class: 'pill' }, 'From ' + a.from.toLowerCase()) : null);
+        late ? h('span', { class: 'pill bad' }, 'Late') : /^(Bishopric|Ward council|Ward clerk)$/.test(a.from || '') ? h('span', { class: 'pill' }, 'From ' + a.from.toLowerCase()) : null);
     })) : h('p', { class: 'empty' }, 'Nothing to do right now.'));
     if (done.length) {
       out.push(h('button', { class: 'btn', style: 'justify-self:center', onclick: function () { showDone = !showDone; App.paint(); } }, showDone ? 'Hide done' : 'Done (' + done.length + ')'));
@@ -104,8 +195,8 @@
     return [
       App.header('RS & EQ', 'Relief Society · Elders Quorum'),
       h('div', { class: 'chips' }, chip('', 'Both'), chip('Relief Society', 'Relief Society' + (openCount('Relief Society') ? ' (' + openCount('Relief Society') + ')' : '')), chip('Elders Quorum', 'Elders Quorum' + (openCount('Elders Quorum') ? ' (' + openCount('Elders Quorum') + ')' : ''))),
-      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'))
-    ].concat(tab === 'visits' ? visits(d) : actions(d)).concat([
+      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('meals', 'Meals'))
+    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : actions(d)).concat([
       h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, App.limited()
         ? 'The bishopric can see this page and add action items for you. Welfare needs go on the locked Welfare page.'
         : 'Relief Society and Elders Quorum presidencies see this page with the activities passcode. Add action items here to hand them something from ward council.')
