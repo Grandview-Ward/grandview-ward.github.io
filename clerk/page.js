@@ -82,7 +82,7 @@
         { k: 'status', label: 'Status', type: 'select', options: ['To do', 'Record requested', 'Done'], half: true },
         { k: 'notes', label: 'Notes', type: 'textarea', rows: 2, ph: 'New address, who to tell (bishop, EQ, RS)…' }
       ],
-      onSave: function (o) { App.save('moves', o).then(function () { App.toast(o.kind === 'Move in' ? 'Saved. Let the bishop and EQ/RS know so they can welcome them.' : 'Saved'); }); },
+      onSave: function (o) { App.save('moves', o).then(function () { App.toast(o.kind === 'Move in' && !m.id ? 'Saved. Relief Society and Elders Quorum each got a \u201cwelcome them\u201d item.' : 'Saved'); }); },
       onDelete: m.id ? function () { App.remove('moves', m.id); } : null
     });
   }
