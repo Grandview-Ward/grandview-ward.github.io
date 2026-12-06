@@ -20,6 +20,7 @@
     visits: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 17.5s-3-1.9-3-3.9a1.6 1.6 0 013-.8 1.6 1.6 0 013 .8c0 2-3 3.9-3 3.9z"/>',
     youngmen: '<circle cx="8" cy="7" r="3"/><circle cx="16.5" cy="8" r="2.5"/><path d="M2.5 20c.6-3.8 2.8-6 5.5-6s4.9 2.2 5.5 6"/><path d="M13.5 14.6c.9-.7 1.9-1.1 3-1.1 2.4 0 4.2 1.9 4.7 5.5"/>',
     welfare: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14.2c-.9-1-2.6-.4-2.6.9 0 1.3 2.6 2.9 2.6 2.9s2.6-1.6 2.6-2.9c0-1.3-1.7-1.9-2.6-.9z"/>',
+    clerk: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 15h7M9 19h4"/>',
     secretary: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M8.5 11l2 2 4-4"/><path d="M8.5 17h7"/>',
     activities: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
     handbook: '<path d="M4 4.5A1.5 1.5 0 015.5 3H19v15H5.5A1.5 1.5 0 004 19.5z"/><path d="M4 19.5A1.5 1.5 0 005.5 21H19v-3"/><path d="M9 7h6M9 10h4"/>',
@@ -146,6 +147,44 @@
     out.baptisms.sort(function (a, b) { return a.eight < b.eight ? -1 : 1; });
     out.primary.sort(function (a, b) { return (a.c.birthday || '') < (b.c.birthday || '') ? -1 : 1; });
     return out;
+  }
+  /* Standing assignments shown on the Executive Secretary and Ward Clerk pages. */
+  var ASSIGNMENTS = {
+    secretary: [
+      'Answer the bishop\u2019s calls and fill his Thursday and Sunday appointments',
+      'Schedule set-apart appointments for new callings',
+      'Book youth interviews (birthday and 6-month), baptism interviews and 11-year-old meetings',
+      'Find sacrament meeting prayers each week and keep track of who has and hasn\u2019t prayed',
+      'Prepare the ward council agenda (1st and 3rd Sundays): spiritual thought and prayer',
+      'Prepare the ward youth council sheet (2nd Sunday, right after church)',
+      'Coordinate tithing declaration appointments from September 1 to December 15',
+      'Track Protecting Children and Youth training monthly and send reminders',
+      'Keep the bishopric informed of upcoming youth baptisms and baby blessings',
+      'Attend the weekly bishopric meetings'
+    ],
+    clerk: [
+      'Print the Baptism and Confirmation form 6 weeks before each 8th birthday and get a parent\u2019s signature',
+      'Record baptisms and confirmations in LCR (with the signed form) after the ordinances',
+      'Record baby blessings, ordinations, callings and releases in LCR',
+      'Send each household its donor statement at least one week before their tithing declaration appointment',
+      'Submit the tithing declaration report by January 15; give out tax statements by January 31',
+      'Help with tithing and donations when the finance clerk is away',
+      'Process move-ins and move-outs (request and send records)',
+      'Review the Quarterly Report with the bishop and submit it before the 15th after each quarter',
+      'Attend bishopric meetings and ward council; keep notes as assigned',
+      'Oversee the membership and finance clerks'
+    ]
+  };
+  /* Tithing declaration this year: each household's appointment and whether its donor statement went out (due a week before). */
+  function tdItems(d) {
+    var s = (d && d.settings) || {}, t = today(), y = t.slice(0, 4);
+    var appts = ((d && d.interviews) || []).filter(function (i) { return /tithing/i.test(i.type || '') && !/cancel/i.test(i.status || '') && (i.date || '').slice(0, 4) === y; });
+    var list = ((d && d.households) || []).map(function (hh) {
+      var k = talkName(hh.name), a = appts.filter(function (i) { return talkName(i.person) === k; }).sort(function (p, q) { return p.date < q.date ? -1 : 1; })[0];
+      var due = ''; if (a) { var x = parse(a.date); x.setDate(x.getDate() - 7); due = iso(x); }
+      return { hh: hh, appt: a, due: due, sent: String(hh.statementSent || '').slice(0, 4) === y, done: !!(a && (a.date < t || /done/i.test(a.status || ''))) };
+    });
+    return { from: y + '-' + (s.tdStart || '09-01'), to: y + '-' + (s.tdEnd || '12-15'), list: list };
   }
   function recentTalk(d, name, date, id) {
     var key = talkName(name), when = parse(date || today()), months = +(((d && d.settings) || {}).spokeMonths || 8);
@@ -395,7 +434,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
