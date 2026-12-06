@@ -18,7 +18,7 @@ var TABLES = {
   talks:      ['id', 'date', 'speaker', 'email', 'topic', 'minutes', 'order', 'notes', 'sentAt', 'remindedAt', 'updated', 'by', 'youth', 'parentEmail'],
   sundays:    ['id', 'date', 'presiding', 'conducting', 'organist', 'chorister', 'invocation', 'benediction', 'openingHymn', 'sacramentHymn', 'intermediate', 'closingHymn', 'fast', 'announcements', 'notes', 'visiting', 'stakeBusiness', 'newMembers', 'priesthood', 'bishopItems', 'other', 'programNotes', 'updated', 'by'],
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
-  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity', 'minutes', 'reviewedBishopric', 'reviewedCouncil'],
+  meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity', 'minutes', 'reviewedBishopric', 'reviewedCouncil', 'minutesDoc', 'minutesDone'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
   children:   ['id', 'name', 'birthday', 'gender', 'parent', 'phone', 'email', 'formReady', 'recorded', 'notified', 'notes', 'updated', 'by'], // 7- and 11-year-olds
   moves:      ['id', 'date', 'household', 'kind', 'status', 'notes', 'updated', 'by'],          // move-ins and move-outs (ward clerk)
@@ -455,6 +455,14 @@ var API = {
       out.push(API.save(who, 'youth', y));
     });
     return out;
+  },
+
+  /** Opens (or makes) the Google Doc for a meeting's minutes in the bishopric Drive, so minutes stay in Drive under the
+      folder's own sharing, not in the app. kind: 'bishopric' (one doc a year in Bishopric Meeting/Minutes, newest
+      meeting on top) or 'council' (one doc per meeting in Ward Council/YYYY/Qn, next to that meeting's agenda). */
+  minutesDoc: function (who, kind, date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Pick a date');
+    return minutesDoc_(kind === 'council' ? 'council' : 'bishopric', date);
   },
 
   /** Who needs Protecting Children and Youth training (no date, or more than 3 years old, or due within 60 days). */
@@ -1044,6 +1052,63 @@ function sundayArchive() {
 }
 
 function talkName_(n) { return String(n || '').toLowerCase().replace(/\b(brother|sister|bro\.?|sis\.?|elder|bishop|president|pres\.?)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+/* ------------------------------------------------------------------ meeting minutes in Drive */
+
+function childFolder_(parent, name) {
+  var it = parent ? parent.getFolders() : DriveApp.getFolders(), re = new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
+  while (it.hasNext()) { var f = it.next(); if (re.test(f.getName().trim())) return f; }
+  return parent ? parent.createFolder(name) : DriveApp.createFolder(name);
+}
+function topFolder_(name) { var it = DriveApp.getFoldersByName(name); return it.hasNext() ? it.next() : DriveApp.createFolder(name); }
+
+var MINUTES_NOTE = 'Minutes are for decisions and assignments. Personal, welfare, worthiness or other confidential matters are not written here.';
+
+function minutesSection_(kind, date) {
+  var nice = Utilities.formatDate(parseDate_(date), tz_(), 'EEEE, MMMM d, yyyy');
+  var m = kind === 'council' ? rows_('meetings').filter(function (x) { return x.type === 'Ward Council' && x.date === date; })[0] || {} : {};
+  var lines = kind === 'council'
+    ? [['h', nice], ['p', 'Attending: '], ['p', 'Opening prayer: ' + (m.prayer || '')], ['p', 'Spiritual thought: ' + (m.thought || '')], ['p', 'Review of last minutes and assignments: '],
+       ['p', 'Agenda items (decisions only): ' + (m.items ? '\n' + m.items : '')], ['p', 'Assignments (who / what / by when): '], ['p', 'Closing prayer: ']]
+    : [['h', nice], ['p', 'Attending: '], ['p', 'Prayer / spiritual thought: '], ['p', 'Review of last week\u2019s assignments: '], ['p', 'Calendar and upcoming ordinances: '],
+       ['p', 'Callings and releases (calling and decision only): '], ['p', 'New assignments (who / what / by when): ']];
+  return { heading: nice, lines: lines };
+}
+
+function minutesDoc_(kind, date) {
+  var d = parseDate_(date), yr = String(d.getFullYear()), q = Math.floor(d.getMonth() / 3) + 1;
+  var folder = kind === 'council'
+    ? childFolder_(childFolder_(topFolder_('Ward Council'), yr), 'Q' + q)
+    : childFolder_(topFolder_('Bishopric Meeting'), 'Minutes');
+  var name = kind === 'council' ? 'Ward Council Minutes ' + (d.getMonth() + 1) + '/' + d.getDate() + '/' + yr : 'Bishopric Meeting Minutes ' + yr;
+  var sec = minutesSection_(kind, date), H2 = (DocumentApp.ParagraphHeading || {}).HEADING2, created = false;
+  var it = folder.getFilesByName(name), doc;
+  if (it.hasNext()) doc = DocumentApp.openById(it.next().getId());
+  else {
+    doc = DocumentApp.create(name); created = true;
+    var b0 = doc.getBody(), p0 = b0.getParagraphs()[0];
+    p0.setText(name); p0.editAsText().setBold(true).setFontSize(16);
+    b0.appendParagraph(MINUTES_NOTE).editAsText().setFontSize(9).setBold(false);
+    DriveApp.getFileById(doc.getId()).moveTo(folder);
+  }
+  var body = doc.getBody();
+  if (body.getText().indexOf(sec.heading) < 0) {
+    // newest meeting on top: right after the title and the note
+    var at = Math.min(2, body.getParagraphs().length);
+    sec.lines.forEach(function (ln) {
+      var p = body.insertParagraph ? body.insertParagraph(at++, ln[1]) : body.appendParagraph(ln[1]);
+      if (ln[0] === 'h') { if (p.setHeading && H2) p.setHeading(H2); p.editAsText().setBold(true).setFontSize(13); }
+      else { var label = ln[1].split(':')[0]; p.editAsText().setFontSize(11).setBold(false); if (label.length < ln[1].length) p.editAsText().setBold(0, label.length, true); }
+    });
+    if (body.insertParagraph) body.insertParagraph(at, '');
+  }
+  if (doc.saveAndClose) doc.saveAndClose();
+  if (kind === 'council') {
+    var mt = rows_('meetings').filter(function (x) { return x.type === 'Ward Council' && x.date === date; })[0] || { id: Utilities.getUuid().slice(0, 8), type: 'Ward Council', date: date };
+    if (mt.minutesDoc !== doc.getUrl()) { mt.minutesDoc = doc.getUrl(); mt.updated = new Date().toISOString(); upsert_('meetings', mt); }
+  }
+  return { url: doc.getUrl(), name: name, created: created };
+}
 
 /** Sacrament Meeting / Conducting Agenda / YYYY / Qn, matching the folders already in Drive (made if missing). */
 function agendaFolder_(date) {
