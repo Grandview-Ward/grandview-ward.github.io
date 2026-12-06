@@ -35,6 +35,7 @@ var TABLES = {
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
   birthdays:  ['id', 'name', 'md', 'visited', 'notes', 'updated', 'by'], // ward birthday list: name and month-day only (no year, no contact info)
+  bdayvisits: ['id', 'name', 'date', 'notes', 'updated', 'by'],          // birthday visit history
   orgvisits:  ['id', 'org', 'date', 'time', 'family', 'visitors', 'purpose', 'status', 'notes', 'cancelReason', 'updated', 'by'], // Relief Society / Elders Quorum visits
   orgactions: ['id', 'org', 'task', 'owner', 'due', 'done', 'from', 'notes', 'updated', 'by'],                             // Relief Society / Elders Quorum action items
   smvisit:    ['id', 'name', 'phone', 'notes', 'active', 'updated', 'by'],      // homebound members the young men take the sacrament to
