@@ -42,6 +42,23 @@
         h('div', { class: 'chips' }, h('button', { class: 'btn', onclick: function () { App.load().then(function () { App.toast('Up to date'); }); } }, 'Refresh data'),
           h('button', { class: 'btn danger', onclick: App.signOut }, 'Sign out'))),
 
+      (function () {
+        var url = location.origin + '/';
+        var msg = 'Here\u2019s the Grandview Ward app: ' + url + ' \u2014 sign in with your name and the passcode I give you. On your phone, use Share \u203a Add to Home Screen to keep it like an app.';
+        return h('div', { class: 'card', style: 'display:grid;gap:8px' },
+          h('b', null, 'Share the app'),
+          h('a', { href: url, style: 'font-weight:600;word-break:break-all' }, url),
+          h('div', { class: 'chips' },
+            h('button', { class: 'btn sm primary', onclick: function () {
+              if (navigator.share) navigator.share({ title: 'Grandview Ward app', text: msg, url: url }).catch(function () {});
+              else if (navigator.clipboard) navigator.clipboard.writeText(msg).then(function () { App.toast('Link copied'); });
+            } }, 'Share'),
+            h('button', { class: 'btn sm', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { App.toast('Link copied'); }, function () { prompt('Copy the link:', url); }); } }, 'Copy link'),
+            h('a', { class: 'btn sm', href: 'sms:?&body=' + encodeURIComponent(msg) }, 'Text'),
+            h('a', { class: 'btn sm', href: 'mailto:?subject=' + encodeURIComponent('Grandview Ward app') + '&body=' + encodeURIComponent(msg) }, 'Email')),
+          h('small', { class: 'muted' }, 'The link alone doesn\u2019t let anyone in. Bishopric, clerks and the executive secretary sign in with the app passcode; Relief Society and Elders Quorum presidents use the activities passcode. Give passcodes in person, not in the same message.'));
+      })(),
+
       h('div', { class: 'hd' }, h('h2', null, 'Bishopric & clerks'), h('button', { class: 'btn primary sm', onclick: function () { editPerson(); } }, '+ Add')),
       ppl.length ? h('div', { class: 'rows' }, ppl.map(function (p) {
         return h('button', { class: 'row', onclick: function () { editPerson(p); } }, h('div', { class: 'rt' }, h('b', null, p.name), h('small', null, [p.role, p.email, p.phone].filter(Boolean).join(' · '))), h('i', { class: 'go' }, '›'));
@@ -95,7 +112,7 @@
             { k: 'youthCouncilWeeks', label: 'Ward youth council meets on', type: 'select', options: [{ v: '2', t: '2nd Sunday' }, { v: '1', t: '1st Sunday' }, { v: '3', t: '3rd Sunday' }, { v: '4', t: '4th Sunday' }] },
             { k: 'councilWeeks', label: 'Ward council meets on', type: 'select', options: [{ v: '1,3', t: '1st and 3rd Sundays' }, { v: '2,4', t: '2nd and 4th Sundays' }, { v: '1,2,3,4,5', t: 'Every Sunday' }, { v: '1', t: '1st Sunday only' }] },
             { k: 'prayerMonths', label: 'Warn if someone prayed in sacrament meeting within', type: 'select', options: [{ v: '3', t: '3 months' }, { v: '6', t: '6 months' }, { v: '9', t: '9 months' }, { v: '12', t: '12 months' }] },
-            { k: 'trainingEmail', label: 'Monthly Protecting Children and Youth email', type: 'select', options: [{ v: 'on', t: 'On (1st of the month)' }, { v: 'off', t: 'Off' }], hint: 'Goes to whoever has the role \u201cExecutive Secretary\u201d in Bishopric & clerks.' }]);
+            { k: 'trainingEmail', label: 'Monthly Protecting Children and Youth email', type: 'select', options: [{ v: 'on', t: 'On (1st of the month)' }, { v: 'off', t: 'Off' }], hint: 'Goes to the ward clerk (role \u201cWard Clerk\u201d in Bishopric & clerks), on the 1st and the day before each ward council.' }]);
         }),
         section('Check speaker reminders now', 'See who would get one, and send if you want', function () {
           App.call('speakerAlerts', false).then(function (list) {
