@@ -29,17 +29,22 @@
     var seen = [], boys = teachList(d).filter(function (t) { return t.youth === 'yes'; }).map(function (t) { return t.name; }).filter(function (x) { if (seen.indexOf(x) >= 0) return false; seen.push(x); return true; });
     App.form({
       title: 'Plan a teaching rotation',
-      value: { from: y + '-01-01', to: y + '-12-31', youth: boys.join('\n'), leaders: '' },
+      value: { from: y + '-01-01', to: y + '-12-31', youth: boys.join('\n'), leaders: '', alternate: 'yes', fsy: 'yes', backupFor: '', backups: '' },
       fields: [
         { k: 'from', label: 'From', type: 'date', required: true, half: true },
         { k: 'to', label: 'To', type: 'date', required: true, half: true },
         { k: 'youth', label: 'Young men, in order (one per line)', type: 'textarea', rows: 6, hint: 'They take turns, one each ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][+(s.ymTeachDay || 2)] + (+(s.ymTeachDay || 2) === 0 ? ', skipping General Conference.' : '.') },
-        { k: 'leaders', label: 'Leaders who also teach, in order (optional)', type: 'textarea', rows: 4, ph: leaders(d).map(function (l) { return l.name; }).join('\n'), hint: 'Leave blank to plan leaders week by week.' }
+        { k: 'leaders', label: 'Leaders who teach, in order (optional)', type: 'textarea', rows: 4, ph: leaders(d).map(function (l) { return l.name; }).join('\n'), hint: 'Leave blank to plan leaders week by week.' },
+        { k: 'alternate', label: 'Take turns: a young man one week, a leader the next', type: 'checkbox' },
+        { k: 'fsy', label: 'Add the For the Strength of Youth lesson and link to each Sunday', type: 'checkbox' },
+        { k: 'replace', label: 'Replace what\u2019s already planned in these dates (keeps weeks already reminded)', type: 'checkbox' },
+        { k: 'backupFor', label: 'Young men who need a backup leader (optional, one per line)', type: 'textarea', rows: 2 },
+        { k: 'backups', label: 'Backup leaders, in turn', type: 'textarea', rows: 3, ph: (d.ymleaders || []).map(function (l) { return l.name; }).join('\n') }
       ],
       onSave: function (o) {
         var lines = function (t) { return String(t || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
         App.toast('Filling the rotation\u2026');
-        App.call('ymRotation', { from: o.from, to: o.to, youth: lines(o.youth), leaders: lines(o.leaders) })
+        App.call('ymRotation', { from: o.from, to: o.to, youth: lines(o.youth), leaders: lines(o.leaders), alternate: o.alternate === 'yes', fsy: o.fsy === 'yes', replace: o.replace === 'yes', backupFor: lines(o.backupFor), backups: lines(o.backups) })
           .then(function (made) { return App.load().then(function () { App.toast(made.length + ' weeks assigned. Each one gets a reminder ' + (s.ymTeachRemind || 2) + ' days before.'); }); })
           .catch(function (e) { App.toast(e.message, true); });
       }
@@ -56,7 +61,8 @@
         { k: 'group', label: 'Group', type: 'select', options: ['All', 'Deacons', 'Teachers', 'Priests'], half: true },
         { k: 'name', label: 'Who\u2019s teaching', required: true, list: function () { return leaderNames.concat(youngMen); }, ph: 'A young man or a leader' },
         { k: 'youth', label: 'This is a young man (copy a parent on the reminder)', type: 'checkbox' },
-        { k: 'topic', label: 'Topic or lesson', ph: 'e.g. Come, Follow Me, a principle, a scripture' },
+        { k: 'topic', label: 'Topic or lesson', ph: 'e.g. For the Strength of Youth chapter' },
+        { k: 'link', label: 'Lesson link', type: 'url', ph: 'https://www.churchofjesuschrist.org/\u2026' },
         { k: 'email', label: 'Their email', type: 'email', half: true },
         { k: 'parentEmail', label: 'Parent\u2019s email (youth)', type: 'email', half: true },
         { k: 'backup', label: 'Backup leader (if he may be away)', list: function () { return leaderNames; }, half: true },
@@ -108,7 +114,8 @@
       out.push(h('div', { class: 'grp' }, App.fmt(w)));
       out.push(h('div', { class: 'rows' }, ts.map(function (t) {
         return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editTeach(t, d); } },
-          h('div', { class: 'rt' }, h('b', null, t.name + (t.youth === 'yes' ? '' : ' (leader)')), h('small', null, [t.group && t.group !== 'All' ? t.group : '', t.topic, t.backup ? 'Backup: ' + t.backup : ''].filter(Boolean).join(' \u00b7 ') || 'No topic yet')),
+          h('div', { class: 'rt' }, h('b', null, t.name + (t.youth === 'yes' ? '' : ' (leader)')), h('small', null, [t.group && t.group !== 'All' ? t.group : '', t.topic, t.backup ? 'Backup: ' + t.backup : ''].filter(Boolean).join(' \u00b7 ') || 'No topic yet'),
+            t.link ? h('a', { href: t.link, target: '_blank', rel: 'noopener', style: 'font-size:.8rem;display:block', onclick: function (e) { e.stopPropagation(); } }, 'Open the lesson \u2197') : null),
           t.remindedAt ? h('span', { class: 'pill good' }, 'Reminded') : h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); remindNow(t); } }, 'Remind'));
       }).concat([h('button', { class: 'row', onclick: function () { editTeach({ date: w }, d); } }, h('div', { class: 'rt' }, h('small', null, ts.length ? '+ Add another teacher' : 'No one yet \u00b7 tap to assign')), ts.length ? null : h('span', { class: 'btn sm primary' }, 'Assign'))])));
     });
