@@ -158,7 +158,6 @@
       'Prepare the ward council agenda (1st and 3rd Sundays): spiritual thought and prayer',
       'Prepare the ward youth council sheet (2nd Sunday, right after church)',
       'Coordinate tithing declaration appointments from September 1 to December 15',
-      'Track Protecting Children and Youth training monthly and send reminders',
       'Keep the bishopric informed of upcoming youth baptisms and baby blessings',
       'Attend the weekly bishopric meetings'
     ],
@@ -169,6 +168,7 @@
       'Send each household its donor statement at least one week before their tithing declaration appointment',
       'Submit the tithing declaration report by January 15; give out tax statements by January 31',
       'Help with tithing and donations when the finance clerk is away',
+      'Track Protecting Children and Youth training: add people when they\u2019re called, send reminders, and review the list at every ward council',
       'Process move-ins and move-outs (request and send records)',
       'Review the Quarterly Report with the bishop and submit it before the 15th after each quarter',
       'Record the ward council and bishopric meeting minutes in Google Drive, and review them in bishopric meeting and at the next ward council',

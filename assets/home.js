@@ -82,7 +82,7 @@
         att.push(['secretary/', 'Baptism: ' + x.c.name.split(' ')[0] + ' turns 8 ' + App.fmt(x.eight).replace(/^\w+, /, ''), now.map(function (s) { return s.who + ': ' + (s.k === 'form' ? 'baptism form' : s.k === 'interview' ? (s.booked ? 'interview ' + App.fmt(s.booked.date).replace(/^\w+, /, '') : 'interview') : s.k === 'date' ? 'set date' : 'record in LCR'); }).join(' \u00b7 ')]);
       });
     })();
-    if (trn.length) att.push(['secretary/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
+    if (trn.length) att.push(['clerk/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
     (function () {
       var t = App.today(), y = t.slice(0, 4), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3);
       var from = y + '-' + ('0' + (q * 3 + 1)).slice(-2) + '-01', to = y + '-' + ('0' + (q * 3 + 3)).slice(-2) + '-31';
