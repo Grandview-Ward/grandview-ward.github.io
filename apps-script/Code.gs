@@ -21,9 +21,11 @@ var TABLES = {
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
   children:   ['id', 'name', 'birthday', 'gender', 'parent', 'phone', 'email', 'formReady', 'recorded', 'notified', 'notes', 'updated', 'by'], // 7- and 11-year-olds
+  moves:      ['id', 'date', 'household', 'kind', 'status', 'notes', 'updated', 'by'],          // move-ins and move-outs (ward clerk)
+  clerklog:   ['id', 'kind', 'period', 'done', 'notes', 'updated', 'by'],                     // reports the ward clerk has submitted
   households: ['id', 'name', 'phone', 'email', 'statementSent', 'notes', 'updated', 'by'], // tithing declaration (no tithing status kept here)
   youth:      ['id', 'name', 'birthday', 'org', 'phone', 'parent', 'email', 'notes', 'updated', 'by'], // birthday interviews with the bishop
-  ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
+  ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by', 'recorded'],
   training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by', 'remindedAt'],
   actions:    ['id', 'task', 'owner', 'due', 'done', 'meetingId', 'updated', 'by'],
   people:     ['id', 'name', 'role', 'email', 'phone', 'updated', 'by'],
@@ -684,9 +686,17 @@ function tithingReminders_(s) {
   if (first) lines.push('Tithing declaration season is open. The bishop holds tithing declaration from now until ' + st.to + '. Please start booking households on his appointment nights.');
   if (dec1) lines.push('Two weeks left: the bishop needs to finish tithing declaration by ' + st.to + '.');
   lines.push(booked + ' of ' + st.list.length + ' households booked, ' + done + ' done.');
-  if (statements.length) lines.push('\nSend these donor statements now (at least a week before the appointment):\n' + statements.map(function (x) { return '- ' + x.name + ': appointment ' + x.appt.date + (x.appt.time ? ' ' + clock_(x.appt.time) : '') + ', statement by ' + x.due; }).join('\n'));
+  var clerk = rows_('people').filter(function (p) { return /^ward clerk$/i.test(String(p.role || '').trim()) && p.email; }).map(function (p) { return p.email; });
+  if (statements.length) {
+    var stLines = statements.map(function (x) { return '- ' + x.name + ': appointment ' + x.appt.date + (x.appt.time ? ' ' + clock_(x.appt.time) : '') + ', statement by ' + x.due; }).join('\n');
+    if (clerk.length) GmailApp.sendEmail(clerk.join(','), 'Donor statements to send: ' + statements.length,
+      'Hi,\n\nPlease send these households their donor statements (at least a week before their tithing declaration appointment):\n\n' + stLines +
+      '\n\nMark each one sent on the Ward Clerk page: https://grandview-ward.github.io/clerk/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
+    else lines.push('\nDonor statements to send (at least a week before the appointment):\n' + stLines);
+  }
   if (unbooked.length) lines.push('\nNot booked yet (' + unbooked.length + '):\n' + unbooked.slice(0, 40).map(function (x) { return '- ' + x.name; }).join('\n') + (unbooked.length > 40 ? '\n...' : ''));
-  GmailApp.sendEmail(to.join(','), 'Tithing declaration: ' + (statements.length ? statements.length + ' donor statement' + (statements.length > 1 ? 's' : '') + ' to send' : unbooked.length + ' households to book'),
+  if (monday && !first && !dec1 && !unbooked.length && clerk.length) return { statements: statements.length, unbooked: 0 };
+  GmailApp.sendEmail(to.join(','), 'Tithing declaration: ' + (unbooked.length ? unbooked.length + ' households to book' : booked + ' of ' + st.list.length + ' booked'),
     'Hi,\n\n' + lines.join('\n') + '\n\nOpen the ward app: https://grandview-ward.github.io/secretary/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
   return { statements: statements.length, unbooked: unbooked.length };
 }
