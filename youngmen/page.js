@@ -59,6 +59,8 @@
         { k: 'topic', label: 'Topic or lesson', ph: 'e.g. Come, Follow Me, a principle, a scripture' },
         { k: 'email', label: 'Their email', type: 'email', half: true },
         { k: 'parentEmail', label: 'Parent\u2019s email (youth)', type: 'email', half: true },
+        { k: 'backup', label: 'Backup leader (if he may be away)', list: function () { return leaderNames; }, half: true },
+        { k: 'backupEmail', label: 'Backup\u2019s email', type: 'email', half: true },
         { k: 'notes', label: 'Notes in the reminder', type: 'textarea', rows: 2 }
       ],
       onSave: function (o) { App.save('ymteach', o).then(function () { App.toast('Saved. They\u2019ll get a reminder ' + ((d.settings || {}).ymTeachRemind || 2) + ' days before.'); }); },
@@ -66,6 +68,8 @@
     });
     // fill email, parent email and "youth" from their last assignment or the youth list
     var nm = document.getElementById('f_name');
+    var bk = document.getElementById('f_backup');
+    if (bk) bk.addEventListener('change', function () { var L = lead.filter(function (x) { return App.talkName(x.name) === App.talkName(bk.value); })[0], el = document.getElementById('f_backupEmail'); if (L && el && !el.value) el.value = L.email || ''; });
     if (nm) nm.addEventListener('change', function () {
       var prev = lastFor(d, nm.value), y = (d.youth || []).filter(function (x) { return App.talkName(x.name) === App.talkName(nm.value); })[0];
       var set = function (k, v) { var el = document.getElementById('f_' + k); if (el && !el.value && v) el.value = v; };
@@ -104,7 +108,7 @@
       out.push(h('div', { class: 'grp' }, App.fmt(w)));
       out.push(h('div', { class: 'rows' }, ts.map(function (t) {
         return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editTeach(t, d); } },
-          h('div', { class: 'rt' }, h('b', null, t.name + (t.youth === 'yes' ? '' : ' (leader)')), h('small', null, [t.group && t.group !== 'All' ? t.group : '', t.topic].filter(Boolean).join(' \u00b7 ') || 'No topic yet')),
+          h('div', { class: 'rt' }, h('b', null, t.name + (t.youth === 'yes' ? '' : ' (leader)')), h('small', null, [t.group && t.group !== 'All' ? t.group : '', t.topic, t.backup ? 'Backup: ' + t.backup : ''].filter(Boolean).join(' \u00b7 ') || 'No topic yet')),
           t.remindedAt ? h('span', { class: 'pill good' }, 'Reminded') : h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); remindNow(t); } }, 'Remind'));
       }).concat([h('button', { class: 'row', onclick: function () { editTeach({ date: w }, d); } }, h('div', { class: 'rt' }, h('small', null, ts.length ? '+ Add another teacher' : 'No one yet \u00b7 tap to assign')), ts.length ? null : h('span', { class: 'btn sm primary' }, 'Assign'))])));
     });
