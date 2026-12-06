@@ -5,7 +5,7 @@
   var PURPOSES = ['Birthday (socks)', 'Get to know / ministering', 'New move-in welcome', 'Welfare / needs', 'Youth & family', 'Less-active / reaching out', 'Thank you / recognition', 'Other'];
   var STATUS = ['Planned', 'Done', 'Rescheduled', 'Canceled'];
   var REASONS = ['Family not home', 'Family asked to reschedule', 'Sickness in the family', 'Bishopric member unavailable', 'Emergency or conflict', 'Weather', 'Other'];
-  var showDone = false, showOff = false;
+  var showDone = false, showOff = false, view = 'visits';
 
   /* ---------- ward birthdays: name + month-day only ---------- */
   var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -130,24 +130,91 @@
     });
     return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
-  function markVisited(b, on) { return App.save('birthdays', Object.assign({}, b, { visited: on ? App.today() : '' })).then(function () { App.toast(on ? 'Marked visited' : 'Unmarked'); }); }
-  function birthdayList(d) {
+  /* A birthday visit: marks the birthday visited and adds it to the history. */
+  function recordVisit(b, date, notes) {
+    date = date || App.today();
+    return Promise.all([
+      App.save('birthdays', Object.assign({}, b, { visited: date })),
+      App.save('bdayvisits', { name: b.name, date: date, notes: notes || '' })
+    ]).then(function () { App.toast('Marked visited'); });
+  }
+  function markVisited(b) { recordVisit(b, App.today()); }
+  function visitedPrompt(b) {
+    App.form({
+      title: 'Visited ' + b.name, value: { date: App.today() },
+      fields: [{ k: 'date', label: 'Day we visited', type: 'date', required: true }, { k: 'notes', label: 'Note (optional)', type: 'textarea', rows: 2, ph: 'e.g. Dropped off socks, she wasn’t home' }],
+      onSave: function (o) { recordVisit(b, o.date, o.notes); }
+    });
+  }
+  var mdText = function (md) { return App.fmt('2027-' + md).replace(/^\w+, /, '').replace(/, \d{4}$/, ''); };
+  function editBirthday(b, d) {
+    App.form({
+      title: b.name, value: { id: b.id, name: b.name, bday: '2000-' + b.md, visited: b.visited || '', notes: b.notes || '' },
+      fields: [
+        { k: 'name', label: 'Name', required: true },
+        { k: 'bday', label: 'Birthday (the year doesn’t matter)', type: 'date', required: true, half: true },
+        { k: 'visited', label: 'Last visited', type: 'date', half: true },
+        { k: 'notes', label: 'Note', type: 'textarea', rows: 2, ph: 'e.g. Lives with her daughter, call first' }
+      ],
+      onSave: function (o) {
+        var newVisit = o.visited && o.visited !== b.visited;
+        App.save('birthdays', Object.assign({}, b, { name: o.name, md: String(o.bday).slice(5), visited: o.visited, notes: o.notes })).then(function () {
+          if (newVisit) App.save('bdayvisits', { name: o.name, date: o.visited, notes: '' });
+          App.toast('Saved');
+        });
+      },
+      onDelete: function () { App.remove('birthdays', b.id); }
+    });
+  }
+  function editHistory(v) {
+    App.form({
+      title: v.name, value: v,
+      fields: [{ k: 'date', label: 'Day we visited', type: 'date', required: true }, { k: 'notes', label: 'Note', type: 'textarea', rows: 2 }],
+      onSave: function (o) { App.save('bdayvisits', o).then(function () { App.toast('Saved'); }); },
+      onDelete: function () { App.remove('bdayvisits', v.id); }
+    });
+  }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function birthdaysView(d) {
     var all = (d.birthdays || []).slice().sort(function (a, b) { return a.md < b.md ? -1 : a.md > b.md ? 1 : a.name < b.name ? -1 : 1; });
     var yearAgo = App.iso(new Date(App.parse(App.today()).getTime() - 365 * 864e5)), done = all.filter(function (b) { return b.visited && b.visited >= yearAgo; }).length;
-    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], body = [];
-    body.push(h('p', { style: 'margin:0' }, all.length ? done + ' of ' + all.length + ' visited in the last 12 months.' : 'No birthdays yet.'));
-    body.push(h('button', { class: 'btn', onclick: function () { importBirthdays(); } }, all.length ? 'Update from a new export' : 'Import the ward birthday list'));
-    body.push(h('small', { class: 'muted' }, 'Pick the PDF, CSV or Excel export from LCR. Your browser reads it and keeps only names and birthdays (month and day).'));
+    var out = [h('div', { class: 'card', style: 'display:grid;gap:6px' },
+      h('b', null, all.length ? done + ' of ' + all.length + ' visited in the last 12 months' : 'No birthdays yet'),
+      h('div', { class: 'chips' }, h('button', { class: 'btn sm', onclick: function () { importBirthdays(); } }, all.length ? 'Update from a new export' : 'Import the birthday list'),
+        all.length ? h('button', { class: 'btn sm danger', onclick: function () {
+          App.confirm('Delete the whole birthday list?', 'All ' + all.length + ' names and birthdays are removed. The visit history stays.', 'Delete all', true).then(function (y) {
+            if (!y) return; App.toast('Deleting…');
+            all.reduce(function (p, b) { return p.then(function () { return App.call('remove', 'birthdays', b.id); }); }, Promise.resolve()).then(function () { return App.load(); }).then(function () { App.toast('Birthday list deleted'); });
+          });
+        } }, 'Delete the whole list') : null),
+      h('small', { class: 'muted' }, 'Tap a name to change it, add a note, set the day you visited, or delete it.'))];
     MONTHS.forEach(function (mn, i) {
       var list = all.filter(function (b) { return +b.md.slice(0, 2) === i + 1; }); if (!list.length) return;
-      body.push(h('div', { class: 'grp' }, mn + ' (' + list.length + ')'));
-      body.push(h('div', { class: 'rows' }, list.map(function (b) {
+      out.push(h('div', { class: 'grp' }, mn + ' (' + list.length + ')'));
+      out.push(h('div', { class: 'rows' }, list.map(function (b) {
         var seen = b.visited && b.visited >= yearAgo;
-        return h('div', { class: 'row' }, h('div', { style: 'width:34px;flex:none;font-weight:700' }, String(+b.md.slice(3))), h('div', { class: 'rt' }, h('b', null, b.name), seen ? h('small', null, 'Visited ' + App.fmt(b.visited)) : null),
-          h('button', { class: 'btn sm', onclick: function (e) { var btn = e.target; seen = !seen; btn.textContent = seen ? '\u2713' : 'Visited'; markVisited(b, seen); } }, seen ? '\u2713' : 'Visited'));
+        return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editBirthday(b, d); } },
+          h('div', { style: 'width:34px;flex:none;font-weight:700' }, String(+b.md.slice(3))),
+          h('div', { class: 'rt' }, h('b', null, b.name), h('small', null, [seen ? 'Visited ' + App.fmt(b.visited).replace(/, \d{4}$/, '') : '', b.notes].filter(Boolean).join(' · '))),
+          seen ? h('span', { class: 'pill good' }, 'Visited') : h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); visitedPrompt(b); } }, 'Visited'));
       })));
     });
-    App.sheet('Ward birthdays', h('div', { style: 'display:grid;gap:8px;max-height:70vh;overflow:auto' }, body), function (close) { return [h('button', { class: 'btn', onclick: close }, 'Close')]; });
+    return out;
+  }
+  function historyView(d) {
+    var list = (d.bdayvisits || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), out = [], by = {};
+    if (!list.length) return [h('p', { class: 'empty' }, 'Birthday visits you mark as visited show up here.')];
+    out.push(h('p', { class: 'muted', style: 'margin:0;font-size:.85rem' }, list.length + ' birthday visit' + (list.length > 1 ? 's' : '') + ' so far. Tap one to change the day or note.'));
+    list.forEach(function (v) { var k = v.date.slice(0, 7); (by[k] = by[k] || []).push(v); });
+    Object.keys(by).sort().reverse().forEach(function (k) {
+      out.push(h('div', { class: 'grp' }, MONTHS[+k.slice(5) - 1] + ' ' + k.slice(0, 4) + ' (' + by[k].length + ')'));
+      out.push(h('div', { class: 'rows' }, by[k].map(function (v) {
+        return h('button', { class: 'row', onclick: function () { editHistory(v); } },
+          h('div', { style: 'width:64px;flex:none;font-weight:700;font-size:.9rem' }, App.fmt(v.date).replace(/^(\w+), \w+ (\d+).*$/, '$1 $2')),
+          h('div', { class: 'rt' }, h('b', null, v.name), h('small', null, [v.notes, v.by && 'by ' + v.by].filter(Boolean).join(' · '))));
+      })));
+    });
+    return out;
   }
   function planBirthday(x, night, s) {
     App.save('visits', { family: x.b.name, purpose: 'Birthday (socks)', date: night, time: s.visitTime || '19:00', length: '15', status: 'Planned', notes: 'Birthday ' + App.fmt(x.date).replace(/, \d{4}$/, '') })
@@ -169,12 +236,12 @@
         { k: 'status', label: 'Status', type: 'select', options: STATUS, half: true },
         { k: 'cancelReason', label: 'Why canceled', list: REASONS, ph: 'Pick or type a reason' },
         { k: 'location', label: 'Address', ph: 'Optional' },
-        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2, hint: 'Logistics only (e.g. "call first", "bring cookies"). Keep confidential matters out of the app.' }
+        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2, hint: 'How it went or what to remember (e.g. "call first", "left socks on the porch"). Keep confidential matters out of the app.' }
       ],
       onSave: function (o) {
         if (/birthday/i.test(o.purpose || '') && /done/i.test(o.status || '')) {   // a birthday visit done checks the birthday off
           var b = ((App.data() || {}).birthdays || []).filter(function (x) { return App.talkName(x.name) === App.talkName(o.family); })[0];
-          if (b) App.save('birthdays', Object.assign({}, b, { visited: o.date || App.today() }));
+          if (b) App.save('bdayvisits', { name: b.name, date: o.date || App.today(), notes: o.notes || '' }).then(function () { return App.save('birthdays', Object.assign({}, b, { visited: o.date || App.today() })); });
         }
         if (!/cancel/i.test(o.status || '')) o.cancelReason = ''; if (!o.date) o.time = o.time || ''; App.save('visits', o).then(function (r) { App.toast(r.eventId ? 'Saved and added to the calendar' : 'Saved'); }); },
       onDelete: function () { App.remove('visits', v.id); }
@@ -190,7 +257,7 @@
     var done = /done/i.test(v.status || ''), off = /cancel/i.test(v.status || '');
     return h('div', { class: 'row' + (done ? ' done' : ''), onclick: function () { edit(v); } },
       v.date ? h('div', { style: 'width:72px;flex:none;font-weight:700' }, v.time ? App.fmtTime(v.time) : '—') : null,
-      h('div', { class: 'rt' }, h('b', null, v.family), h('small', null, (off ? [v.date && App.fmt(v.date), 'Reason: ' + (v.cancelReason || 'not given')] : [v.purpose, v.visitors && 'with ' + v.visitors, v.location]).filter(Boolean).join(' · '))),
+      h('div', { class: 'rt' }, h('b', null, v.family), h('small', null, (off ? [v.date && App.fmt(v.date), 'Reason: ' + (v.cancelReason || 'not given')] : [v.purpose, v.visitors && 'with ' + v.visitors, v.location]).filter(Boolean).join(' · ')), v.notes ? h('small', { style: 'display:block;font-style:italic' }, v.notes) : null),
       done ? h('span', { class: 'pill good' }, 'Done') : off ? null : !v.date ? h('span', { class: 'pill warn' }, 'Not scheduled') : null);
   }
 
@@ -210,20 +277,25 @@
     var night = nights[0], bd = bdaysFor(d, night);
     var planned = function (name) { return all.some(function (v) { return v.date && v.date >= App.iso(new Date(App.parse(night).getTime() - 14 * 864e5)) && !/cancel/i.test(v.status || '') && App.talkName(v.family) === App.talkName(name); }); };
     var bdCard = (d.birthdays || []).length ? [
-      h('div', { class: 'hd' }, h('h2', null, 'Birthday visits \u00b7 ' + App.fmt(night).replace(/, \d{4}$/, '')), h('button', { class: 'btn', onclick: function () { birthdayList(d); } }, 'All birthdays')),
+      h('div', { class: 'hd' }, h('h2', null, 'Birthday visits \u00b7 ' + App.fmt(night).replace(/, \d{4}$/, '')), h('button', { class: 'btn', onclick: function () { view = 'bdays'; App.paint(); window.scrollTo(0, 0); } }, 'All birthdays')),
       bd.length ? h('div', { class: 'rows' }, bd.map(function (x) {
         var p = planned(x.b.name);
         return h('div', { class: 'row' },
           h('div', { class: 'rt' }, h('b', null, x.b.name), h('small', null, 'Birthday ' + App.fmt(x.date).replace(/, \d{4}$/, '') + (x.diff < 0 ? ' \u00b7 passed' : ''))),
           p ? h('span', { class: 'pill good' }, 'Planned') : h('button', { class: 'btn sm primary', onclick: function () { planBirthday(x, night, s); } }, 'Plan'),
-          h('button', { class: 'btn sm', onclick: function () { markVisited(x.b, true); } }, 'Visited'));
+          h('button', { class: 'btn sm', onclick: function () { visitedPrompt(x.b); } }, 'Visited'));
       })) : h('p', { class: 'empty' }, 'No birthdays to visit this week.')
     ] : h('div', { class: 'card', style: 'display:grid;gap:6px' }, h('b', null, 'Ward birthday visits'),
       h('small', { class: 'muted' }, 'Import the ward birthday list and each week shows whose birthday it is, so you can drop off birthday socks on visit nights. Only names and birthdays (month and day) are saved.'),
       h('button', { class: 'btn', style: 'justify-self:start', onclick: function () { importBirthdays(); } }, 'Import the birthday list'));
 
+    var vb = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': view === k ? 'true' : 'false', onclick: function () { view = k; App.paint(); } }, t); };
+    var views = (d.birthdays || []).length || (d.bdayvisits || []).length ? h('div', { class: 'chips' }, vb('visits', 'Visits'), vb('bdays', 'Birthdays'), vb('hist', 'Birthday history')) : null;
+    if (view === 'bdays') return [App.header('Visits', 'Ward birthdays'), views].concat(birthdaysView(d));
+    if (view === 'hist') return [App.header('Visits', 'Birthday visit history'), views].concat(historyView(d));
     return [
       App.header('Visits', App.DAYS[dow] + ' visits'),
+      views,
       bdCard,
       h('div', { class: 'hd' }, h('h2', null, 'To schedule (' + todo.length + ')'), h('button', { class: 'btn primary', onclick: function () { edit(); } }, '+ Visit')),
       todo.length ? h('div', { class: 'rows' }, todo.map(row)) : h('p', { class: 'empty' }, 'Add families you want to visit. Give them a date when you\'re ready.'),
