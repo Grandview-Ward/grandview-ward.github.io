@@ -26,16 +26,17 @@
   }
   function rotation(d) {
     var s = d.settings || {}, y = String(+App.today().slice(0, 4) + 1);
-    var seen = [], boys = teachList(d).filter(function (t) { return t.youth === 'yes'; }).map(function (t) { return t.name; }).filter(function (x) { if (seen.indexOf(x) >= 0) return false; seen.push(x); return true; });
+    var uniq = function (want) { var seen = []; return teachList(d).slice().sort(App.by('date')).filter(function (t) { return want(t); }).map(function (t) { return t.name; }).filter(function (x) { if (seen.indexOf(x) >= 0) return false; seen.push(x); return true; }); };
+    var boys = uniq(function (t) { return t.youth === 'yes'; }), leadNow = uniq(function (t) { return t.youth !== 'yes'; });
     App.form({
       title: 'Plan a teaching rotation',
-      value: { from: y + '-01-01', to: y + '-12-31', youth: boys.join('\n'), leaders: '', alternate: 'yes', fsy: 'yes', backupFor: '', backups: '' },
+      value: { from: y + '-01-01', to: y + '-12-31', youth: boys.join('\n'), leaders: leadNow.join('\n'), alternate: 'yes', fsy: 'yes', backupFor: '', backups: '' },
       fields: [
         { k: 'from', label: 'From', type: 'date', required: true, half: true },
         { k: 'to', label: 'To', type: 'date', required: true, half: true },
         { k: 'youth', label: 'Young men, in order (one per line)', type: 'textarea', rows: 6, hint: 'They take turns, one each ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][+(s.ymTeachDay || 2)] + (+(s.ymTeachDay || 2) === 0 ? ', skipping General Conference.' : '.') },
         { k: 'leaders', label: 'Leaders who teach, in order (optional)', type: 'textarea', rows: 4, ph: leaders(d).map(function (l) { return l.name; }).join('\n'), hint: 'Leave blank to plan leaders week by week.' },
-        { k: 'alternate', label: 'Take turns: a young man one week, a leader the next', type: 'checkbox' },
+        { k: 'alternate', label: 'One teacher a week, taking turns: a young man, then a leader (weeks already planned are left alone)', type: 'checkbox' },
         { k: 'fsy', label: 'Add the For the Strength of Youth lesson and link to each Sunday', type: 'checkbox' },
         { k: 'replace', label: 'Replace what\u2019s already planned in these dates (keeps weeks already reminded)', type: 'checkbox' },
         { k: 'backupFor', label: 'Young men who need a backup leader (optional, one per line)', type: 'textarea', rows: 2 },
