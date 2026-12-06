@@ -56,7 +56,12 @@
             h('button', { class: 'btn sm', onclick: function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { App.toast('Link copied'); }, function () { prompt('Copy the link:', url); }); } }, 'Copy link'),
             h('a', { class: 'btn sm', href: 'sms:?&body=' + encodeURIComponent(msg) }, 'Text'),
             h('a', { class: 'btn sm', href: 'mailto:?subject=' + encodeURIComponent('Grandview Ward app') + '&body=' + encodeURIComponent(msg) }, 'Email')),
-          h('small', { class: 'muted' }, 'The link alone doesn\u2019t let anyone in. Bishopric, clerks and the executive secretary sign in with the app passcode; Relief Society and Elders Quorum presidents use the activities passcode. Give passcodes in person, not in the same message.'));
+          h('small', { class: 'muted' }, 'The link alone doesn\u2019t let anyone in. Which passcode someone gets decides what they see:'),
+          h('div', { class: 'kv', style: 'font-size:.85rem' },
+            h('span', null, 'Bishopric & clerks'), h('b', null, 'App passcode: everything'),
+            h('span', null, 'RS & EQ presidencies'), h('b', null, 'Activities passcode: activities, welfare, ward calendar, handbook' + (d.actPassSet ? '' : ' (not set yet)')),
+            h('span', null, 'Young Men advisers'), h('b', null, 'Young Men passcode: Young Men page, ward calendar, handbook' + (d.ymPassSet ? '' : ' (not set yet)'))),
+          h('small', { class: 'muted' }, 'Give passcodes in person or in a separate message, not with the link.'));
       })(),
 
       h('div', { class: 'hd' }, h('h2', null, 'Bishopric & clerks'), h('button', { class: 'btn primary sm', onclick: function () { editPerson(); } }, '+ Add')),
@@ -145,10 +150,22 @@
           App.form({
             title: 'Activities passcode', value: {},
             fields: [{ k: 'code', label: 'New activities passcode', ph: d.actPassSet ? 'Leave blank to turn it off' : 'At least 6 characters',
-              hint: 'Give this to the Relief Society and Elders Quorum presidents. It only opens Ward Activities: they can\'t see callings, talks, appointments or anything else. Change it any time to lock out an old one.' }],
+              hint: 'Give this to the Relief Society and Elders Quorum presidencies. It opens Ward Activities, Welfare, the yearly ward calendar (to look at) and the handbook: they can\'t see callings, talks, appointments or anything else. Change it any time to lock out an old one.' }],
             saveText: 'Save passcode',
             onSave: function (o) {
               App.call('setActivityPasscode', o.code).then(function (on) { App.data().actPassSet = on; App.paint(); App.toast(on ? 'Activities passcode saved' : 'Activities sign-in turned off'); })
+                .catch(function (e) { App.toast(e.message, true); });
+            }
+          });
+        }),
+        section('Young Men advisers sign-in', d.ymPassSet ? 'On: advisers sign in with the Young Men passcode' : 'Not set: only the bishopric can open the Young Men page', function () {
+          App.form({
+            title: 'Young Men passcode', value: {},
+            fields: [{ k: 'code', label: 'New Young Men passcode', ph: d.ymPassSet ? 'Leave blank to turn it off' : 'At least 6 characters',
+              hint: 'For Young Men advisers. It opens only the Young Men page (teaching rotation, leaders, activities), the yearly ward calendar to look at, and the handbook. They see the young men\u2019s names and contact info, not the bishopric\u2019s notes, callings, interviews, birthdays or anything else. Change it any time to lock out an old one.' }],
+            saveText: 'Save passcode',
+            onSave: function (o) {
+              App.call('setRolePasscode', 'youngmen', o.code).then(function (on) { App.data().ymPassSet = on; App.paint(); App.toast(on ? 'Young Men passcode saved' : 'Young Men sign-in turned off'); })
                 .catch(function (e) { App.toast(e.message, true); });
             }
           });
