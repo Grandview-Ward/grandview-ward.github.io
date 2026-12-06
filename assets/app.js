@@ -77,6 +77,37 @@
   }
   /* Speaker check: has this person spoken (or been assigned) within the last N months (Settings, default 8)? */
   function talkName(n) { return String(n || '').toLowerCase().replace(/\b(brother|sister|bro\.?|sis\.?|elder|bishop|president|pres\.?)\b/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /* Youth interviews (General Handbook 31.3.1): the bishop or a counselor meets with each youth twice a year; at least one
+     of those (the birthday one here) is with the bishop, and from the year a youth turns 16 both are with the bishop if
+     possible. The other is about 6 months from the birthday, by the counselor assigned to Young Men or Young Women. */
+  function youthItems(d) {
+    var s = (d && d.settings) || {}, t = today(), from = s.youthInterviewsFrom || '2026-12-01';
+    var ymd = function (dt) { return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); };
+    var plus = function (iso, days, months) { var x = parse(iso); if (months) { var dd = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + months); x.setDate(Math.min(dd, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); } if (days) x.setDate(x.getDate() + days); return ymd(x); };
+    var role = function (r) { return ((d && d.people) || []).filter(function (p) { return new RegExp('^' + r + '$', 'i').test((p.role || '').trim()); }).map(function (p) { return p.name; })[0] || ''; };
+    var out = [];
+    ((d && d.youth) || []).forEach(function (y) {
+      var b = y.birthday || ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(b)) return;
+      var by = +b.slice(0, 4), md = b.slice(5) === '02-29' ? '02-28' : b.slice(5);
+      var cands = [];
+      [-1, 0, 1].forEach(function (k) { var bd = (+t.slice(0, 4) + k) + '-' + md; cands.push({ kind: 'annual', date: bd }); cands.push({ kind: 'half', date: plus(bd, 0, 6) }); });
+      ['annual', 'half'].forEach(function (kind) {
+        var c = cands.filter(function (x) { return x.kind === kind && x.date >= from && plus(x.date, 45) >= t; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
+        if (!c) return;
+        var age = +c.date.slice(0, 4) - by - (c.date.slice(5) < md ? 1 : 0);
+        if (kind === 'annual' && (age < 11 || age > 18)) return;
+        if (kind === 'half' && (age < 11 || age > 18)) return;
+        var bishopOnly = kind === 'annual' || +c.date.slice(0, 4) >= by + 16;
+        var whoRole = bishopOnly ? 'Bishop' : /women/i.test(y.org || '') ? (s.halfYW || 'Second Counselor') : (s.halfYM || 'First Counselor');
+        var lo = plus(c.date, -60), hi = plus(c.date, 60), k = talkName(y.name);
+        var appt = ((d && d.interviews) || []).filter(function (i) { return talkName(i.person) === k && /youth/i.test(i.type || '') && !/cancel/i.test(i.status || '') && i.date >= lo && i.date <= hi; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
+        var until = daysUntil(c.date);
+        out.push({ y: y, kind: kind, date: c.date, age: kind === 'annual' ? age : age, turning: +c.date.slice(0, 4) - by, role: whoRole, who: role(whoRole) || whoRole, appt: appt, until: until,
+          st: appt ? (appt.date < t || /done/i.test(appt.status || '') ? 'done' : 'booked') : until < 0 ? 'overdue' : until <= 30 ? 'due' : 'later' });
+      });
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
   function recentTalk(d, name, date, id) {
     var key = talkName(name), when = parse(date || today()), months = +(((d && d.settings) || {}).spokeMonths || 8);
     if (!key || !when) return null;
@@ -325,7 +356,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
