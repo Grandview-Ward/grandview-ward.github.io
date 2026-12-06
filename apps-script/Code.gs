@@ -35,6 +35,8 @@ var TABLES = {
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
   birthdays:  ['id', 'name', 'md', 'visited', 'notes', 'updated', 'by'], // ward birthday list: name and month-day only (no year, no contact info)
+  smvisit:    ['id', 'name', 'phone', 'notes', 'active', 'updated', 'by'],      // homebound members the young men take the sacrament to
+  smassign:   ['id', 'date', 'person', 'who', 'done', 'notes', 'updated', 'by'], // who takes the sacrament to whom, each visit Sunday
   ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
   ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by', 'backup', 'backupEmail', 'backupRemindedAt', 'link'], // who teaches at Young Men each week (+ a backup leader)
   wardcal:    ['id', 'date', 'endDate', 'time', 'title', 'org', 'location', 'owner', 'reserve', 'reserved', 'notes', 'updated', 'by'] // yearly ward calendar
@@ -99,6 +101,7 @@ var DEFAULT_SETTINGS = {
   youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
   baptismEmail: 'on',            // 6 weeks before an 8th birthday: email the ward clerk (form) and bishop (interview)
   finReview: 'Bishop, Second Counselor', // monthly financial statement review: names or roles (comma separated); 'off' to stop
+  smWeeks: '1,3',                // Sundays of the month the young men take the sacrament to homebound members
   ymTeachDay: '2',               // Young Men teaching night (0=Sunday ... 2=Tuesday)
   ymTeachRemind: '2',            // days before to email whoever is teaching (0 = off)
   bdayEmail: 'Bishop, First Counselor, Second Counselor, Executive Secretary', // who gets the birthday-visit list the day before visit night ('off' = none)
@@ -198,9 +201,9 @@ var ROLE_DEFS = {
     settings: ['wardName', 'stakeName'] },
   youngmen: { prop: 'YM_PASSCODE', label: 'Young Men advisers',
     pages: ['youngmen', 'calendar', 'handbook'],
-    read: ['youngmen', 'ymteach', 'ymleaders', 'wardcal', 'activities'], write: ['youngmen', 'ymteach', 'ymleaders'],
+    read: ['youngmen', 'ymteach', 'ymleaders', 'wardcal', 'activities', 'smvisit', 'smassign'], write: ['youngmen', 'ymteach', 'ymleaders', 'smvisit', 'smassign'],
     fns: ['ymTeachReminder', 'ymRotation', 'ymFsyTopics', 'ymChurchSync'],
-    settings: ['wardName', 'stakeName', 'ymTime', 'ymLength', 'ymLocation', 'ymTeachDay', 'ymTeachRemind'],
+    settings: ['wardName', 'stakeName', 'ymTime', 'ymLength', 'ymLocation', 'ymTeachDay', 'ymTeachRemind', 'smWeeks'],
     extra: function (out) {
       // only the young men (no bishopric notes), and the bishopric's names and emails for the leaders list
       out.youth = rows_('youth').filter(function (y) { return /young men/i.test(y.org || ''); }).map(function (y) { return { id: y.id, name: y.name, org: y.org, email: y.email, parent: y.parent, phone: y.phone }; });
