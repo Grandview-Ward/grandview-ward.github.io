@@ -56,6 +56,19 @@
     var ords = (d.ordinances || []).filter(function (o) { var n = App.daysUntil(o.date); return n !== null && n >= 0 && n <= 14 && !/done|cancel/i.test(o.status || ''); });
     if (ords.length) att.push(['secretary/', ords.length + ' ordinance' + (ords.length > 1 ? 's' : '') + ' in the next 2 weeks', ords.slice(0, 3).map(function (o) { return o.person + ' (' + o.kind + ')'; }).join(', ')]);
     var trn = (d.training || []).filter(function (t) { if (!t.completed) return true; var x = App.parse(t.completed); x.setFullYear(x.getFullYear() + 3); return App.daysUntil(App.iso(x)) < 0; });
+    (function () {
+      var t = App.today(), n = 0, names = [];
+      (d.youth || []).forEach(function (y) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(y.birthday || '')) return;
+        var yr = +t.slice(0, 4), bd = yr + '-' + y.birthday.slice(5);
+        if (App.daysUntil(bd) < -45 || bd < ((d.settings || {}).youthInterviewsFrom || '2026-12-01')) bd = (yr + 1) + '-' + y.birthday.slice(5);
+        var until = App.daysUntil(bd); if (until > 30 || +bd.slice(0, 4) - +y.birthday.slice(0, 4) > 18) return;
+        var k = App.talkName(y.name), lo = App.parse(bd), hi = App.parse(bd); lo.setDate(lo.getDate() - 60); hi.setDate(hi.getDate() + 60);
+        var booked = (d.interviews || []).some(function (i) { var x = App.parse(i.date); return App.talkName(i.person || '') === k && /youth/i.test(i.type || '') && !/cancel/i.test(i.status || '') && x >= lo && x <= hi; });
+        if (!booked) { n++; names.push(y.name.split(' ')[0]); }
+      });
+      if (n) att.push(['secretary/', n + ' youth birthday interview' + (n > 1 ? 's' : '') + ' to book', 'Bishop \u00b7 ' + names.slice(0, 4).join(', ')]);
+    })();
     if (trn.length) att.push(['secretary/', trn.length + ' need Protecting Children and Youth training', trn.slice(0, 3).map(function (t) { return t.person; }).join(', ')]);
     (function () {
       var t = App.today(), y = t.slice(0, 4), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3);
