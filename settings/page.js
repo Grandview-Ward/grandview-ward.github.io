@@ -103,6 +103,7 @@
           editSettings(s, 'Executive secretary', [
             { k: 'firesideEmail', label: 'Email the bishop about the quarterly youth fireside', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
             { k: 'baptismEmail', label: '8-year-old baptism reminders (ward clerk and bishop, 6 weeks before)', type: 'select', options: [{ v: 'on', t: 'On' }, { v: 'off', t: 'Off' }] },
+            { k: 'bdayEmail', label: 'Birthday visit list email (roles)', ph: 'Bishop, First Counselor, Second Counselor, Executive Secretary', hint: 'Sent the day before visit night with the week\u2019s birthdays. Type off to stop it.' },
             { k: 'calOwner', label: 'Who keeps the ward calendar (role)', type: 'select', options: ['Ward Clerk', 'Assistant Clerk', 'Executive Secretary', 'Other'], hint: 'Enters events in the Church calendar to reserve the building; gets a Monday email for anything not reserved in the next 60 days.' },
             { k: 'finReview', label: 'Monthly financial statement review (names or roles, or \u201coff\u201d)', ph: 'Bishop, Second Counselor', hint: 'Emailed on the 1st of each month to review last month\u2019s statements in LCR.' },
             { k: 'tdStart', label: 'Tithing declaration from (MM-DD)', half: true, ph: '09-01' },
