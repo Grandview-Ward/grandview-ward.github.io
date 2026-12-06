@@ -35,7 +35,7 @@ var TABLES = {
   firesides:  ['id', 'date', 'time', 'length', 'topic', 'speaker', 'location', 'status', 'notes', 'eventId', 'remindedAt', 'updated', 'by'],
   activities: ['id', 'date', 'time', 'endTime', 'title', 'org', 'location', 'inCharge', 'status', 'notes', 'eventId', 'updated', 'by', 'reserved'],
   ymleaders:  ['id', 'name', 'email', 'role', 'group', 'updated', 'by'], // Young Men advisors (the bishopric are leaders too)
-  ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by', 'backup', 'backupEmail', 'backupRemindedAt'], // who teaches at Young Men each week (+ a backup leader)
+  ymteach:    ['id', 'date', 'name', 'youth', 'email', 'parentEmail', 'topic', 'group', 'notes', 'remindedAt', 'updated', 'by', 'backup', 'backupEmail', 'backupRemindedAt', 'link'], // who teaches at Young Men each week (+ a backup leader)
   wardcal:    ['id', 'date', 'endDate', 'time', 'title', 'org', 'location', 'owner', 'reserve', 'reserved', 'notes', 'updated', 'by'] // yearly ward calendar
 };
 
@@ -415,28 +415,46 @@ var API = {
   ymRotation: function (who, opts) {
     opts = opts || {};
     var s = getSettings_(), dow = Number(s.ymTeachDay || 2);
-    var boys = (opts.youth || []).map(function (x) { return String(x).trim(); }).filter(Boolean);
-    var lead = (opts.leaders || []).map(function (x) { return String(x).trim(); }).filter(Boolean);
+    var list = function (a) { return (a || []).map(function (x) { return String(x).trim(); }).filter(Boolean); };
+    var boys = list(opts.youth), lead = list(opts.leaders), backFor = list(opts.backupFor).map(talkName_), backs = list(opts.backups);
     if (!boys.length && !lead.length) throw new Error('Add at least one name.');
     var youth = {}; rows_('youth').forEach(function (y) { youth[talkName_(y.name)] = y; });
     var mail = {}; rows_('people').concat(rows_('ymleaders')).forEach(function (p) { if (p.email) mail[talkName_(p.name)] = p.email; });
     var prevParent = {}; rows_('ymteach').forEach(function (t) { if (t.parentEmail) prevParent[talkName_(t.name)] = t.parentEmail; if (t.email && !mail[talkName_(t.name)]) mail[talkName_(t.name)] = t.email; });
-    var have = rows_('ymteach'), d = parseDate_(opts.from || today_()), end = parseDate_(opts.to || opts.from), bi = Number(opts.youthStart || 0), li = Number(opts.leaderStart || 0), made = [];
+    var from = Utilities.formatDate(parseDate_(opts.from || today_()), tz_(), 'yyyy-MM-dd'), to = Utilities.formatDate(parseDate_(opts.to || opts.from), tz_(), 'yyyy-MM-dd');
+    if (opts.replace) rows_('ymteach').forEach(function (t) { if (t.date >= from && t.date <= to && !t.remindedAt) del_('ymteach', t.id); });
+    var have = rows_('ymteach'), d = parseDate_(from), end = parseDate_(to), bi = Number(opts.youthStart || 0), li = Number(opts.leaderStart || 0), ki = 0, turn = 0, made = [];
+    var boyRow = function (date) {
+      var b = boys[bi++ % boys.length], y = youth[talkName_(b)] || {}, o = { date: date, name: y.name || b, youth: 'yes', email: y.email || mail[talkName_(b)] || '', parentEmail: prevParent[talkName_(b)] || '', group: 'All' };
+      if (backs.length && backFor.indexOf(talkName_(o.name)) >= 0) { o.backup = backs[ki++ % backs.length]; o.backupEmail = mail[talkName_(o.backup)] || ''; }
+      return o;
+    };
+    var leadRow = function (date) { var l = lead[li++ % lead.length]; return { date: date, name: l, youth: '', email: mail[talkName_(l)] || '', group: 'All' }; };
     while (d.getDay() !== dow) d.setDate(d.getDate() + 1);
     for (; d <= end; d.setDate(d.getDate() + 7)) {
       var date = Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
-      if (d.getDay() === 0 && (d.getMonth() === 3 || d.getMonth() === 9) && d.getDate() <= 7) continue; // General Conference
-      var week = have.filter(function (t) { return t.date === date; });
-      if (boys.length && !week.some(function (t) { return t.youth === 'yes'; })) {
-        var b = boys[bi++ % boys.length], y = youth[talkName_(b)] || {};
-        made.push(API.save(who, 'ymteach', { date: date, name: y.name || b, youth: 'yes', email: y.email || mail[talkName_(b)] || '', parentEmail: prevParent[talkName_(b)] || '', group: 'All' }));
+      if (isConference_(d)) continue;
+      var week = have.filter(function (t) { return t.date === date; }), rows = [];
+      if (opts.alternate && boys.length && lead.length) {               // one teacher a week: young man, leader, young man ...
+        if (!week.length) rows.push(turn++ % 2 === 0 ? boyRow(date) : leadRow(date));
+      } else {
+        if (boys.length && !week.some(function (t) { return t.youth === 'yes'; })) rows.push(boyRow(date));
+        if (lead.length && !week.some(function (t) { return t.youth !== 'yes'; })) rows.push(leadRow(date));
       }
-      if (lead.length && !week.some(function (t) { return t.youth !== 'yes'; })) {
-        var l = lead[li++ % lead.length];
-        made.push(API.save(who, 'ymteach', { date: date, name: l, youth: '', email: mail[talkName_(l)] || '', group: 'All' }));
-      }
+      rows.forEach(function (o) { if (opts.fsy && d.getDay() === 0) Object.assign(o, fsyLesson_(date)); made.push(API.save(who, 'ymteach', o)); });
     }
     return made;
+  },
+
+  /** Fills in the For the Strength of Youth lesson (topic and link) on Sunday teaching weeks that don't have a topic yet. */
+  ymFsyTopics: function (who, opts) {
+    opts = opts || {}; var n = 0;
+    rows_('ymteach').forEach(function (t) {
+      if (t.date < (opts.from || '0') || t.date > (opts.to || '9') || parseDate_(t.date).getDay() !== 0) return;
+      if (t.topic && !opts.overwrite) return;
+      Object.assign(t, fsyLesson_(t.date)); t.updated = new Date().toISOString(); t.by = who; upsert_('ymteach', t); n++;
+    });
+    return n;
   },
 
   /** Sends (or previews) the reminder to whoever is teaching at Young Men. */
@@ -714,6 +732,29 @@ function baptismReminders_(s) {
 
 /* ------------------------------------------------------------------ Young Men teaching */
 
+/** General Conference Sundays: the first Sunday of April and October. */
+function isConference_(d) { return d.getDay() === 0 && (d.getMonth() === 3 || d.getMonth() === 9) && d.getDate() <= 7; }
+
+var FSY_CHAPTERS = ['God\u2019s plan is for you', 'God wants to communicate with you', 'You can help with God\u2019s work', 'Jesus Christ will help you',
+  'Walk in God\u2019s light', 'Love God, love your neighbor', 'Ordinances and covenants give you access to God\u2019s blessings',
+  'Temple ordinances and covenants give you greater access to God\u2019s blessings', 'You are blessed by priesthood keys and authority',
+  'Your body is sacred', 'Truth will make you free', 'Jesus Christ brings joy'];
+
+/** The Aaronic Priesthood quorum lesson for a Sunday (from 2027): one For the Strength of Youth chapter a month. The first
+    Sunday studies the chapter, the middle Sundays use that month's magazine study helps, and the last Sunday is
+    "Becoming a covenant son of God". Conference Sundays are skipped; a fifth Sunday is the bishopric's choice. */
+function fsyLesson_(date) {
+  var d = parseDate_(date), y = d.getFullYear(), m = d.getMonth(), sundays = [];
+  for (var x = new Date(y, m, 1); x.getMonth() === m; x.setDate(x.getDate() + 1)) if (x.getDay() === 0 && !isConference_(x)) sundays.push(x.getDate());
+  var i = sundays.indexOf(d.getDate()), last = sundays.length - 1, mm = ('0' + (m + 1)).slice(-2);
+  var base = 'https://www.churchofjesuschrist.org/study/ftsoy/' + y + '/' + mm + '/fsy-lessons/', ch = (m + 1) + '. ' + FSY_CHAPTERS[m];
+  if (i < 0) return {};
+  if (i === 0) return { topic: 'FSY ch. ' + ch + ' (fast Sunday: study the chapter)', link: base + '01-fast-sunday?lang=eng' };
+  if (i === last) return { topic: 'Becoming a covenant son of God (FSY ch. ' + (m + 1) + ')', link: base + '04b-fourth-sunday?lang=eng' };
+  if (i <= 2) return { topic: 'FSY ch. ' + ch + ' (' + (i === 1 ? 'second' : 'third') + ' Sunday study help)', link: base + (i === 1 ? '02-second-sunday' : '03-third-sunday') + '?lang=eng' };
+  return { topic: 'Extra Sunday this month: bishopric\u2019s choice (FSY ch. ' + (m + 1) + ' review)', link: 'https://www.churchofjesuschrist.org/study/ftsoy/' + y + '/' + mm + '?lang=eng' };
+}
+
 function ymTeachEmail_(t, s) {
   var first = String(t.name || '').replace(/^(brother|sister|bro\.?|sis\.?|elder)\s+/i, '').split(/\s+/)[0] || 'there';
   var sunday = parseDate_(t.date).getDay() === 0;
@@ -722,7 +763,7 @@ function ymTeachEmail_(t, s) {
   var to = t.email || (youth ? t.parentEmail : '') || '';
   var cc = youth && t.email && t.parentEmail ? t.parentEmail : '';
   var body = 'Hi ' + first + ',\n\n' + 'Just a reminder that you\u2019re teaching at Young Men on ' + when + (!sunday && s.ymLocation ? ' (' + s.ymLocation + ')' : '') + '.' +
-    (t.group && t.group !== 'All' ? '\nGroup: ' + t.group : '') + (t.topic ? '\nTopic: ' + t.topic : '') + (t.notes ? '\n\n' + t.notes : '') +
+    (t.group && t.group !== 'All' ? '\nGroup: ' + t.group : '') + (t.topic ? '\nTopic: ' + t.topic : '') + (t.link ? '\nLesson: ' + t.link : '') + (t.notes ? '\n\n' + t.notes : '') +
     '\n\n' + (youth ? 'Plan for about 5\u201310 minutes. Share a scripture or a story, what it means to you, and your testimony. A leader is happy to help you prepare.' : 'Thank you for teaching our young men.') +
     '\n\nThank you!\n' + s.wardName + ' Young Men';
   return { to: to, cc: cc, subject: 'Reminder: you\u2019re teaching at Young Men ' + Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE'), body: (youth && !t.email && t.parentEmail ? 'Please pass this on to ' + first + '.\n\n' : '') + body, fromName: s.wardName + ' Young Men' };
@@ -735,7 +776,7 @@ function ymBackupEmail_(t, s) {
   var when = Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE, MMMM d') + (sunday ? '' : ' at ' + clock_(s.ymTime || '19:00'));
   return { to: t.backupEmail || '', subject: 'Backup for Young Men ' + Utilities.formatDate(parseDate_(t.date), tz_(), 'EEEE'),
     body: 'Hi ' + first + ',\n\n' + t.name + ' is scheduled to teach in Young Men on ' + when + '. You\u2019re the backup that week, so please be ready to teach if he\u2019s away.' +
-      (t.topic ? '\nTopic: ' + t.topic : '') + '\n\nThank you!\n' + s.wardName + ' Young Men', fromName: s.wardName + ' Young Men' };
+      (t.topic ? '\nTopic: ' + t.topic : '') + (t.link ? '\nLesson: ' + t.link : '') + '\n\nThank you!\n' + s.wardName + ' Young Men', fromName: s.wardName + ' Young Men' };
 }
 
 /** Each morning: email whoever is teaching at Young Men, ymTeachRemind days before (once). */
