@@ -20,6 +20,7 @@ var TABLES = {
   interviews: ['id', 'date', 'time', 'length', 'interviewer', 'person', 'type', 'location', 'status', 'notes', 'eventId', 'updated', 'by'],
   meetings:   ['id', 'date', 'type', 'items', 'notes', 'updated', 'by', 'prayer', 'thought', 'conducting', 'closingPrayer', 'activity'],
   members:    ['id', 'name', 'notes', 'updated', 'by'],                // ward roster for prayer assignments
+  households: ['id', 'name', 'phone', 'email', 'statementSent', 'notes', 'updated', 'by'], // tithing declaration (no tithing status kept here)
   youth:      ['id', 'name', 'birthday', 'org', 'phone', 'parent', 'email', 'notes', 'updated', 'by'], // birthday interviews with the bishop
   ordinances: ['id', 'date', 'kind', 'person', 'performer', 'status', 'notes', 'updated', 'by'],
   training:   ['id', 'person', 'calling', 'completed', 'email', 'notes', 'updated', 'by', 'remindedAt'],
@@ -89,6 +90,9 @@ var DEFAULT_SETTINGS = {
   councilWeeks: '1,3',    // ward council meets on these Sundays of the month
   youthCouncilWeeks: '2', // ward youth council: 2nd Sunday, right after church
   youthInterviewsFrom: '2026-12-01', // youth birthday interviews are tracked from this date
+  tdStart: '09-01',              // tithing declaration season (month-day): from
+  tdEnd: '12-15',                //   ...to (bishop finalizes by Dec 15)
+  tdEmail: 'on',                 // emails to the executive secretary about tithing declaration
   halfYM: 'First Counselor',     // who does the 6-month interview for Young Men (bishop from the year they turn 16)
   halfYW: 'Second Counselor',    // ...and for Young Women
   youthInterviewEmail: 'on',     // on the 1st, email each of the bishopric their youth interviews to book
@@ -394,6 +398,22 @@ var API = {
     return added;
   },
 
+  /** Adds households for tithing declaration from pasted lines: name | phone | email. Existing names are updated. */
+  importHouseholds: function (who, text) {
+    var have = {}; rows_('households').forEach(function (x) { have[talkName_(x.name)] = x; });
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var c = line.split(/\t|\|/).map(function (x) { return x.trim(); });
+      if (!c[0]) return;
+      var o = Object.assign({}, have[talkName_(c[0])] || {}, { name: c[0] });
+      if (c[1]) o.phone = c[1];
+      if (c[2]) o.email = c[2];
+      have[talkName_(c[0])] = o;
+      out.push(API.save(who, 'households', o));
+    });
+    return out;
+  },
+
   /** Adds youth from pasted lines: name | birthday (YYYY-MM-DD or M/D/YYYY) | Young Men or Young Women | phone. Existing names are updated. */
   importYouth: function (who, text) {
     var have = {}; rows_('youth').forEach(function (y) { have[talkName_(y.name)] = y; });
@@ -546,6 +566,7 @@ function buildTalkEmail_(t, which) {
 function dailyReminders() {
   var s = getSettings_();
   if (s.trainingEmail !== 'off' && today_().slice(8) === '01') { try { sendTrainingEmail_(s); } catch (err) { console.error('Training email: ' + err); } }
+  if (s.tdEmail !== 'off') { try { tithingReminders_(s); } catch (err) { console.error('Tithing declaration email: ' + err); } }
   if (s.youthInterviewEmail !== 'off' && today_().slice(8) === '01') { try { youthInterviewEmails_(s); } catch (err) { console.error('Youth interview email: ' + err); } }
   if (s.firesideEmail !== 'off') { try { firesideReminders_(); } catch (err) { console.error('Fireside reminder: ' + err); } }
   var days = Number(s.reminderDays || 0);
@@ -564,6 +585,48 @@ function dailyReminders() {
       } catch (err) { console.error('Reminder failed for ' + t.speaker + ': ' + err); }
     }
   });
+}
+
+/* ------------------------------------------------------------------ tithing declaration (executive secretary) */
+
+/** Each household this season: its appointment (an interview of type "Tithing declaration" in the season) and whether the
+    donor statement went out. The statement is due a week before the appointment. */
+function tithingStatus_(s) {
+  s = s || getSettings_();
+  var t = today_(), y = t.slice(0, 4), from = y + '-' + (s.tdStart || '09-01'), to = y + '-' + (s.tdEnd || '12-15');
+  var appts = rows_('interviews').filter(function (i) { return /tithing/i.test(i.type || '') && !/cancel/i.test(i.status || '') && i.date >= y + '-01-01' && i.date <= y + '-12-31'; });
+  var list = rows_('households').map(function (hh) {
+    var k = talkName_(hh.name), a = appts.filter(function (i) { return talkName_(i.person) === k; }).sort(function (p, q) { return p.date < q.date ? -1 : 1; })[0];
+    var sent = String(hh.statementSent || '').slice(0, 4) === y;
+    var due = a ? Utilities.formatDate(new Date(parseDate_(a.date).getTime() - 7 * 864e5), tz_(), 'yyyy-MM-dd') : '';
+    return { name: hh.name, appt: a, sent: sent, due: due, done: !!(a && (a.date < t || /done/i.test(a.status || ''))) };
+  });
+  return { from: from, to: to, year: y, list: list };
+}
+
+/** Executive secretary emails: the season opening (Sept 1), every Monday in season (statements due this week, who isn't
+    booked), and Dec 1 (two weeks left). */
+function tithingReminders_(s) {
+  var t = today_(), st = tithingStatus_(s);
+  if (t < st.from || t > st.to) return null;
+  var monday = parseDate_(t).getDay() === 1, first = t === st.from, dec1 = t.slice(5) === '12-01';
+  if (!monday && !first && !dec1) return null;
+  var to = rows_('people').filter(function (p) { return /executive secretary/i.test(p.role || '') && p.email; }).map(function (p) { return p.email; });
+  if (!to.length) return null;
+  var weekOut = Utilities.formatDate(new Date(parseDate_(t).getTime() + 7 * 864e5), tz_(), 'yyyy-MM-dd');
+  var statements = st.list.filter(function (x) { return x.appt && !x.sent && !x.done && x.due <= weekOut; });
+  var unbooked = st.list.filter(function (x) { return !x.appt; });
+  var booked = st.list.filter(function (x) { return x.appt; }).length, done = st.list.filter(function (x) { return x.done; }).length;
+  if (monday && !first && !dec1 && !statements.length && !unbooked.length) return null;
+  var lines = [];
+  if (first) lines.push('Tithing declaration season is open. The bishop holds tithing declaration from now until ' + st.to + '. Please start booking households on his appointment nights.');
+  if (dec1) lines.push('Two weeks left: the bishop needs to finish tithing declaration by ' + st.to + '.');
+  lines.push(booked + ' of ' + st.list.length + ' households booked, ' + done + ' done.');
+  if (statements.length) lines.push('\nSend these donor statements now (at least a week before the appointment):\n' + statements.map(function (x) { return '- ' + x.name + ': appointment ' + x.appt.date + (x.appt.time ? ' ' + clock_(x.appt.time) : '') + ', statement by ' + x.due; }).join('\n'));
+  if (unbooked.length) lines.push('\nNot booked yet (' + unbooked.length + '):\n' + unbooked.slice(0, 40).map(function (x) { return '- ' + x.name; }).join('\n') + (unbooked.length > 40 ? '\n...' : ''));
+  GmailApp.sendEmail(to.join(','), 'Tithing declaration: ' + (statements.length ? statements.length + ' donor statement' + (statements.length > 1 ? 's' : '') + ' to send' : unbooked.length + ' households to book'),
+    'Hi,\n\n' + lines.join('\n') + '\n\nOpen the ward app: https://grandview-ward.github.io/secretary/\n\n' + s.wardName + ' ward app', { name: s.wardName + ' Bishopric' });
+  return { statements: statements.length, unbooked: unbooked.length };
 }
 
 /* ------------------------------------------------------------------ youth interviews (General Handbook 31.3.1) */
