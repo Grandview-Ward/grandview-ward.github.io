@@ -2,7 +2,7 @@
    Scheduling only. Each one is also put on the bishopric Google Calendar. */
 (function () {
   var h = App.h;
-  var TYPES = ['Temple recommend', 'Youth interview', 'Calling', 'Setting apart', 'Ordination / priesthood', 'Mission / endorsement', 'Welfare / self-reliance', 'General appointment', 'Other'];
+  var TYPES = ['Temple recommend', 'Tithing declaration', 'Youth interview', 'Calling', 'Setting apart', 'Ordination / priesthood', 'Mission / endorsement', 'Welfare / self-reliance', 'General appointment', 'Other'];
   var STATUS = ['Scheduled', 'Done', 'No show', 'Canceled'];
   var who = '', showPast = false;
 
