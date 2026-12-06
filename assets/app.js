@@ -172,6 +172,7 @@
       'Process move-ins and move-outs (request and send records)',
       'Review the Quarterly Report with the bishop and submit it before the 15th after each quarter',
       'Record the ward council and bishopric meeting minutes in Google Drive, and review them in bishopric meeting and at the next ward council',
+      'Keep the yearly ward calendar and enter each event in the Church calendar (calendar.churchofjesuschrist.org) to reserve the building',
       'Attend bishopric meetings and ward council',
       'Oversee the membership and finance clerks'
     ]
@@ -186,6 +187,19 @@
       return { hh: hh, appt: a, due: due, sent: String(hh.statementSent || '').slice(0, 4) === y, done: !!(a && (a.date < t || /done/i.test(a.status || ''))) };
     });
     return { from: y + '-' + (s.tdStart || '09-01'), to: y + '-' + (s.tdEnd || '12-15'), list: list };
+  }
+  /* The yearly ward calendar: planned ward events plus the RS/EQ/ward activities, each with whether it's been entered
+     (and the building reserved) in the Church calendar. */
+  function wardYear(d, year) {
+    var y = String(year || today().slice(0, 4)), out = [];
+    ((d && d.wardcal) || []).forEach(function (e) { if ((e.date || '').slice(0, 4) === y) out.push({ src: 'wardcal', e: e, date: e.date, title: e.title, org: e.org || 'Ward', owner: e.owner, needs: e.reserve !== 'no', reserved: !!e.reserved }); });
+    ((d && d.activities) || []).forEach(function (a) { if ((a.date || '').slice(0, 4) === y && !/cancel/i.test(a.status || '')) out.push({ src: 'activities', e: a, date: a.date, title: a.title, org: a.org || 'Ward', owner: a.inCharge, needs: true, reserved: !!a.reserved }); });
+    ((d && d.firesides) || []).forEach(function (f) { if ((f.date || '').slice(0, 4) === y && !/cancel/i.test(f.status || '')) out.push({ src: 'firesides', e: f, date: f.date, title: 'Youth fireside' + (f.topic ? ': ' + f.topic : ''), org: 'Bishop', needs: false, reserved: true }); });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+  function toReserve(d, days) {
+    var t = today(), lim = parse(t); lim.setDate(lim.getDate() + (days || 60)); var until = iso(lim);
+    return wardYear(d, t.slice(0, 4)).concat(wardYear(d, String(+t.slice(0, 4) + 1))).filter(function (x) { return x.needs && !x.reserved && x.date >= t && x.date <= until; });
   }
   /* "Bishop, Second Counselor" -> "Bishop Belloli and Brother Epling" using the people list. */
   function whoNames(d, list) {
@@ -449,7 +463,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes, whoNames: whoNames,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
