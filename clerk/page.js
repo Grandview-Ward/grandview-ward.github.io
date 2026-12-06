@@ -95,31 +95,35 @@
   function minuteItems(d) {
     return councilDates(d, 10).map(function (date) {
       var m = councilAt(d, date) || { type: 'Ward Council', date: date };
-      return { date: date, m: m, written: !!(m.minutes && m.minutes.trim()), bish: !!m.reviewedBishopric, council: !!m.reviewedCouncil };
+      return { date: date, m: m, written: !!m.minutesDone || !!(m.minutes && m.minutes.trim()), bish: !!m.reviewedBishopric, council: !!m.reviewedCouncil };
     });
   }
-  function editMinutes(x) {
-    App.form({
-      title: 'Ward council minutes \u00b7 ' + App.fmt(x.date), value: x.m,
-      fields: [
-        { k: 'minutes', label: 'Minutes', type: 'textarea', rows: 12, ph: 'Who attended, what was discussed, decisions, assignments (who / what / by when)\u2026' },
-        { k: 'reviewedBishopric', label: 'Reviewed in bishopric meeting', type: 'checkbox' },
-        { k: 'reviewedCouncil', label: 'Reviewed at the next ward council', type: 'checkbox' }
-      ],
-      extra: x.m.items ? h('div', { class: 'hint', style: 'white-space:pre-wrap' }, 'Agenda:\n' + x.m.items) : null,
-      onSave: function (o) { o.type = 'Ward Council'; o.date = x.date; App.save('meetings', o).then(function () { App.toast('Minutes saved'); }); }
-    });
+  function check(x, field, label) {
+    var o = {}; o[field] = x.m[field] ? '' : 'yes';
+    App.save('meetings', Object.assign({ type: 'Ward Council', date: x.date }, x.m, o)).then(function () { App.toast(o[field] ? label : 'Unchecked'); });
   }
   function minuteRow(x) {
     var st = !x.written ? ['Write minutes', 'warn'] : !x.bish ? ['Review in bishopric', 'warn'] : !x.council ? ['Review at ward council', 'warn'] : ['Done', 'good'];
-    return h('button', { class: 'row', onclick: function () { editMinutes(x); } },
-      h('div', { class: 'rt' }, h('b', null, 'Ward council \u00b7 ' + App.fmt(x.date)), h('small', null, x.written ? (x.m.minutes.split('\n')[0].slice(0, 80)) : 'No minutes yet')),
-      h('span', { class: 'pill ' + st[1] }, st[0]));
+    var box = function (on, field, text, done) {
+      return h('button', { class: 'btn sm' + (on ? '' : ''), style: on ? 'color:var(--good)' : '', onclick: function (e) { e.stopPropagation(); check(x, field, done); } }, (on ? '\u2713 ' : '') + text);
+    };
+    return h('div', { class: 'row', style: 'display:grid;gap:6px;align-items:stretch' },
+      h('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' },
+        h('div', null, h('b', null, 'Ward council \u00b7 ' + App.fmt(x.date)), h('small', { class: 'muted', style: 'display:block' }, 'Ward Council \u203a ' + x.date.slice(0, 4) + ' \u203a Q' + (Math.floor((+x.date.slice(5, 7) - 1) / 3) + 1))),
+        h('span', { class: 'pill ' + st[1] }, st[0])),
+      h('div', { class: 'chips' },
+        h('button', { class: 'btn sm primary', onclick: function () { App.openMinutes('council', x.date); } }, 'Open minutes'),
+        box(x.written, 'minutesDone', 'Written', 'Marked written'),
+        box(x.bish, 'reviewedBishopric', 'Bishopric reviewed', 'Reviewed in bishopric meeting'),
+        box(x.council, 'reviewedCouncil', 'Council reviewed', 'Reviewed at ward council')));
   }
   function minutes(d, out) {
     out.push(h('div', { class: 'hd' }, h('h2', null, 'Ward council minutes')));
-    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'The ward clerk records the minutes at each ward council (1st and 3rd Sundays), reviews them with the bishopric in bishopric meeting, and reviews them at the next ward council. Tap a meeting to write or check them off.'));
+    out.push(h('p', { class: 'muted', style: 'font-size:.85rem;margin:0' }, 'Minutes are kept in Google Drive, one doc per meeting next to its agenda (Ward Council \u203a year \u203a quarter), under that folder\u2019s sharing. Only the checkmarks are kept in the app. Write decisions and assignments; leave personal or confidential matters out.'));
     out.push(rows(minuteItems(d), minuteRow, 'No ward council meetings yet.'));
+    out.push(h('div', { class: 'card', style: 'display:flex;align-items:center;gap:10px;justify-content:space-between' },
+      h('div', null, h('b', null, 'Bishopric meeting minutes'), h('small', { class: 'muted', style: 'display:block' }, 'One doc a year in Bishopric Meeting \u203a Minutes, newest meeting on top.')),
+      h('button', { class: 'btn', onclick: function () { App.openMinutes('bishopric', App.nextSunday()); } }, 'Open')));
   }
 
   /* ---------- tabs ---------- */
