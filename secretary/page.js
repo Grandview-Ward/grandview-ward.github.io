@@ -567,70 +567,6 @@
     })) : h('p', { class: 'empty' }, 'Everyone sustained has been set apart.'));
   }
 
-  /* ---------- Protecting Children and Youth training ---------- */
-  function trainingStatus(t) {
-    if (!t.completed) return { k: 'needed', label: 'Not taken', cls: 'bad' };
-    var d = App.parse(t.completed); d.setFullYear(d.getFullYear() + 3);
-    var due = App.iso(d), left = App.daysUntil(due);
-    return left < 0 ? { k: 'expired', label: 'Expired ' + App.fmt(due), cls: 'bad' } : left <= 60 ? { k: 'soon', label: 'Renew by ' + App.fmt(due), cls: 'warn' } : { k: 'ok', label: 'Good until ' + App.fmt(due), cls: 'good' };
-  }
-  /* Shows the reminder email (sign in to the Church Account, then the training link) and sends it from the bishopric Gmail. */
-  function remindTraining(t) {
-    App.call('trainingReminder', t.id, true).then(function (m) {
-      App.sheet('Email ' + t.person,
-        h('div', { style: 'display:grid;gap:8px' },
-          h('div', { class: 'kv' }, h('span', null, 'To'), h('b', null, m.to || 'No email yet'), h('span', null, 'Subject'), h('b', null, m.subject)),
-          h('div', { class: 'mail', style: 'overflow-wrap:anywhere' }, m.body),
-          h('p', { class: 'muted', style: 'margin:0;font-size:.84rem' }, 'Sends from the bishopric Gmail.')),
-        function (close) {
-          return [h('button', { class: 'btn', onclick: close }, 'Cancel'), h('button', { class: 'btn primary', disabled: !m.to, onclick: function (e) {
-            e.target.disabled = true; e.target.textContent = 'Sending\u2026';
-            App.call('trainingReminder', t.id).then(function (saved) {
-              close(); var L = App.data().training, i = L.findIndex(function (x) { return x.id === saved.id; }); if (i >= 0) L[i] = saved;
-              App.paint(); App.toast('Reminder sent to ' + saved.person);
-            }).catch(function (err) { e.target.disabled = false; e.target.textContent = 'Send'; App.toast(err.message, true); });
-          } }, 'Send')];
-        });
-    }).catch(function (e) { App.toast(e.message, true); });
-  }
-  function editTraining(t) {
-    var isNew = !(t && t.id);
-    App.form({
-      title: isNew ? 'Add person' : 'Training', value: Object.assign({ remind: isNew ? 'yes' : '' }, t || {}),
-      fields: [
-        { k: 'person', label: 'Name', required: true },
-        { k: 'calling', label: 'Calling', ph: 'e.g. Primary teacher, Young Women adviser' },
-        { k: 'completed', label: 'Date they finished the training', type: 'date', hint: 'Leave blank if they haven’t taken it yet. It’s due within a month of the calling, then every 3 years.' },
-        { k: 'email', label: 'Their email', type: 'email', inputmode: 'email' },
-        { k: 'remind', label: 'Email them a reminder with the link (and to sign in to their Church Account first)', type: 'checkbox' },
-        { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }
-      ],
-      onSave: function (o) {
-        var remind = o.remind === 'yes'; delete o.remind;
-        App.save('training', o).then(function (saved) {
-          if (remind && saved.email && trainingStatus(saved).k !== 'ok') remindTraining(saved);
-          else App.toast(remind && !saved.email ? 'Saved. Add their email to send a reminder.' : 'Saved');
-        });
-      },
-      onDelete: isNew ? null : function () { App.remove('training', t.id); }
-    });
-  }
-  function training(d, out) {
-    var list = (d.training || []).map(function (t) { return { t: t, s: trainingStatus(t) }; });
-    var order = { needed: 0, expired: 1, soon: 2, ok: 3 };
-    list.sort(function (a, b) { return order[a.s.k] - order[b.s.k] || (a.t.person < b.t.person ? -1 : 1); });
-    var due = list.filter(function (x) { return x.s.k !== 'ok'; }).length;
-    out.push(h('div', { class: 'hd' }, h('h2', null, 'Protecting Children and Youth' + (due ? ' (' + due + ' to follow up)' : '')), h('button', { class: 'btn sm primary', onclick: function () { editTraining(); } }, '+ Add')));
-    out.push(list.length ? h('div', { class: 'rows' }, list.map(function (x) {
-      return h('div', { class: 'row', style: 'cursor:pointer', onclick: function () { editTraining(x.t); } },
-        h('div', { class: 'rt' }, h('b', null, x.t.person), h('small', null, [x.t.calling, x.t.remindedAt && 'Emailed ' + App.fmt(App.iso(new Date(x.t.remindedAt))).replace(/^\w+, /, '')].filter(Boolean).join(' \u00b7 '))),
-        h('div', { style: 'display:grid;gap:6px;justify-items:end' }, h('span', { class: 'pill ' + x.s.cls }, x.s.label),
-          x.s.k !== 'ok' && x.t.email ? h('button', { class: 'btn sm', onclick: function (e) { e.stopPropagation(); remindTraining(x.t); } }, x.t.remindedAt ? 'Email again' : 'Email reminder') : null));
-    })) : h('p', { class: 'empty' }, 'Add everyone who works with children or youth (Primary, Young Women, Young Men, Sunday School youth teachers, the bishopric).'));
-    out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Due within one month of being called, then every 3 years. On the 1st of each month the executive secretary gets an email listing who needs it (his email goes in Settings › Bishopric & clerks, role “Executive Secretary”). Training: ',
-      h('a', { href: 'https://www.churchofjesuschrist.org/callings/safety/protecting-children-and-youth', target: '_blank', rel: 'noopener' }, 'churchofjesuschrist.org'), '.'));
-  }
-
   /* ---------- the bishop's calendar ---------- */
   function calendarCard(d, out) {
     var s = d.settings || {};
@@ -651,7 +587,6 @@
     var day = (d.sundays || []).filter(function (s) { return s.date === sun; })[0] || {};
     var wcDate = councilSundays(d, 1)[0], wc = councilOn(d, wcDate), wcThisWeek = wcDate === sun;
     var sa = (d.callings || []).filter(function (c) { return c.kind !== 'Release' && c.status === 'Sustained'; }).length;
-    var tr = (d.training || []).filter(function (t) { return trainingStatus(t).k !== 'ok'; }).length;
     var todo = [].concat([
       [!day.invocation || !day.benediction, 'Prayers for ' + App.fmt(sun), (day.invocation || 'Invocation needed') + ' · ' + (day.benediction || 'Benediction needed'), 'prayers'],
       [wcThisWeek && (!wc || !wc.thought || !wc.prayer), 'Ward council' + (wcThisWeek ? ' this Sunday' : ''),
@@ -663,7 +598,6 @@
         return [now && !ok, 'Youth council' + (now ? ' this Sunday' : ''), now ? (ok ? 'Ready to print' : 'Conducting, prayers and spiritual thought needed') : 'Next one is ' + App.fmt(yd) + (ok ? ' (ready)' : ''), 'youth'];
       })(),
       [sa > 0, 'Set-apart appointments', sa + ' sustained and waiting to be set apart', 'callings'],
-      [tr > 0, 'Protecting Children and Youth', tr + ' to follow up', 'training'],
       (function () {
         var se = tdSeason(d), t = App.today(); if (t < se.from || t > se.to || !(d.households || []).length) return null;
         var L = tdList(d), st = L.filter(function (x) { return x.appt && !x.sent && !x.done && App.daysUntil(x.due) <= 7; }).length, ub = L.filter(function (x) { return !x.appt; }).length;
@@ -690,7 +624,7 @@
   App.start('secretary', function (d) {
     var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('children', 'Baptisms & 11s'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('training', 'Training'), tabBtn('assign', 'Assignments'))];
+      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('children', 'Baptisms & 11s'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('assign', 'Assignments'))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
@@ -698,10 +632,9 @@
     else if (tab === 'birthdays') youthBirthdays(d, out);
     else if (tab === 'tithing') tithing(d, out);
     else if (tab === 'children') children(d, out);
-    else if (tab === 'assign') assignments(out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
-    else training(d, out);
+    else assignments(out);
     return out;
   });
 })();
