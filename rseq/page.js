@@ -181,7 +181,7 @@
       'Because the form has private information, we\u2019d prefer that you print it, fill it out by hand and give it in person to the bishop or to the Relief Society or Elders Quorum president.', '',
       'If you\u2019d rather email it, send it to ' + SR_EMAIL + '. We do everything we can to keep it safe, but paper is the most private option.', '',
       'If you\u2019d like help filling it out, or need a printed copy, just let us know.', '',
-      'Thank you,', App.me() || ''].join('\n');
+      'Thank you,', /belloli/i.test(App.me() || '') ? 'Bishop Belloli' : App.me() || ''].join('\n');
   }
   function selfReliance() {
     var copy = function () { if (navigator.clipboard) navigator.clipboard.writeText(srMessage()).then(function () { App.toast('Copied. Paste it in a text or email.'); }, function () { App.toast('Could not copy', true); }); };
