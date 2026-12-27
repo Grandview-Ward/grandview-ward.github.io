@@ -278,7 +278,8 @@
     out.push(rows(all.slice(0, 40), moveRow, 'No moves logged yet.'));
   }
 
-  function assignments(out) {
+  function assignments(d, out) {
+    out.push(App.roleTodos(d, 'Ward Clerk').view);
     out.push(h('div', { class: 'hd' }, h('h2', null, 'Ward clerk assignments')));
     out.push(h('div', { class: 'card' }, h('ol', { style: 'margin:0;padding-left:20px;display:grid;gap:8px' }, App.ASSIGNMENTS.clerk.map(function (x) { return h('li', null, x); }))));
     out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Email reminders go to whoever has the role “Ward Clerk” in Settings › Bishopric & clerks.'));
@@ -294,7 +295,7 @@
     else if (tab === 'training') training(d, out);
     else if (tab === 'tithing') tithing(d, out);
     else if (tab === 'moves') moves(d, out);
-    else assignments(out);
+    else assignments(d, out);
     return out;
   });
 })();
