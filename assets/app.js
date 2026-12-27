@@ -430,6 +430,40 @@
 
   /* ---------- page shell ---------- */
   var NAV = [['home', 'Home', ''], ['callings', 'Callings', 'callings/'], ['sacrament', 'Sunday', 'sacrament/'], ['talks', 'Talks', 'talks/'], ['agenda', 'Agenda', 'agenda/']];
+  /* To-dos the bishopric gives the executive secretary or ward clerk. They are ordinary action items owned by that person
+     (or by the role if nobody is listed in Settings), so they also show in Agenda and on that person's Home. */
+  function roleTodos(d, role) {
+    var who = people(new RegExp('^' + role + '$', 'i'))[0] || role;
+    var names = [who.toLowerCase(), role.toLowerCase()];
+    var mine = (d.actions || []).filter(function (a) { return names.indexOf(String(a.owner || '').trim().toLowerCase()) >= 0; });
+    var open = mine.filter(function (a) { return a.done !== 'yes'; }).sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
+    var cut = parse(today()); cut.setDate(cut.getDate() - 30); cut = iso(cut);
+    var done = mine.filter(function (a) { return a.done === 'yes' && (!a.updated || String(a.updated).slice(0, 10) >= cut); }).sort(function (a, b) { return String(a.updated || '') < String(b.updated || '') ? 1 : -1; });
+    var edit = function (a) {
+      form({
+        title: a ? 'To-do' : 'Add a to-do for ' + who, value: a || { owner: who },
+        fields: [
+          { k: 'task', label: 'What needs to be done', required: true, type: 'textarea', rows: 2 },
+          { k: 'due', label: 'Due (optional)', type: 'date' }
+        ],
+        onSave: function (o) { save('actions', o).then(function () { toast('Saved'); }); },
+        onDelete: a ? function () { remove('actions', a.id); } : null
+      });
+    };
+    var row = function (a) {
+      var on = a.done === 'yes';
+      return h('div', { class: 'row' + (on ? ' done' : ''), onclick: function () { edit(a); } },
+        h('input', { type: 'checkbox', checked: on, style: 'width:22px;height:22px;flex:none', 'aria-label': 'Done: ' + a.task, onclick: function (e) { e.stopPropagation(); save('actions', Object.assign({}, a, { done: on ? '' : 'yes' })).then(function () { toast(on ? 'Back on the list' : 'Done'); }); } }),
+        h('div', { class: 'rt' }, h('b', null, a.task), a.due ? h('small', null, 'Due ' + fmt(a.due)) : null),
+        !on && a.due && a.due < today() ? h('span', { class: 'pill bad' }, 'Late') : null);
+    };
+    return { open: open.length, view: [
+      h('div', { class: 'hd' }, h('h2', null, 'To-dos' + (open.length ? ' (' + open.length + ')' : '')), h('button', { class: 'btn primary', onclick: function () { edit(); } }, '+ To-do')),
+      open.length || done.length ? h('div', { class: 'rows' }, open.concat(done).map(row)) : h('p', { class: 'empty' }, 'Nothing to do right now.'),
+      h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Anyone in the bishopric can add one. Check it off when it\u2019s done; crossed-off items stay here for 30 days.')
+    ] };
+  }
+
   function nav(current) {
     var n = h('nav', { class: 'bnav noprint', 'aria-label': 'Main' }, h('ul', null, NAV.map(function (t) {
       return h('li', null, h('a', { href: BASE + t[2], 'aria-current': t[0] === current ? 'page' : null, html: svg(t[0]) + '<span>' + t[1] + '</span>' }));
@@ -471,7 +505,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
