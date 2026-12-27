@@ -528,7 +528,8 @@
   }
 
   /* ---------- standing assignments ---------- */
-  function assignments(out) {
+  function assignments(d, out) {
+    out.push(App.roleTodos(d, 'Executive Secretary').view);
     out.push(h('div', { class: 'hd' }, h('h2', null, 'Executive secretary assignments')));
     out.push(h('div', { class: 'card' }, h('ol', { style: 'margin:0;padding-left:20px;display:grid;gap:8px' }, App.ASSIGNMENTS.secretary.map(function (x) { return h('li', null, x); }))));
     out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The ward clerk\u2019s assignments are on the Ward Clerk page.'));
@@ -634,7 +635,7 @@
     else if (tab === 'children') children(d, out);
     else if (tab === 'ordinances') ordinances(d, out, false);
     else if (tab === 'callings') setAparts(d, out);
-    else assignments(out);
+    else assignments(d, out);
     return out;
   });
 })();
