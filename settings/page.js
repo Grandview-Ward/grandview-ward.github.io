@@ -64,6 +64,13 @@
           h('small', { class: 'muted' }, 'Give passcodes in person or in a separate message, not with the link.'));
       })(),
 
+      App.theme ? h('div', { class: 'hd' }, h('h2', null, 'Appearance')) : null,
+      App.theme ? h('div', { class: 'card' },
+        h('div', { class: 'chips' }, [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(function (t) {
+          return h('button', { class: 'chip', 'aria-pressed': App.theme() === t[0] ? 'true' : 'false', onclick: function () { App.theme(t[0]); App.paint(); } }, t[1]);
+        })),
+        h('small', { class: 'muted' }, 'Auto matches your phone or computer. This only changes the app on this device.')) : null,
+
       h('div', { class: 'hd' }, h('h2', null, 'Bishopric & clerks'), h('button', { class: 'btn primary sm', onclick: function () { editPerson(); } }, '+ Add')),
       ppl.length ? h('div', { class: 'rows' }, ppl.map(function (p) {
         return h('button', { class: 'row', onclick: function () { editPerson(p); } }, h('div', { class: 'rt' }, h('b', null, p.name), h('small', null, [p.role, p.email, p.phone].filter(Boolean).join(' · '))), h('i', { class: 'go' }, '›'));
