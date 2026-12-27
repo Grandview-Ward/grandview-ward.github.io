@@ -110,3 +110,55 @@ body.kb-open .bnav{display:none}
 }
 .mail.letter{white-space:normal;background:#fff;color:#222;max-height:55vh;overflow:auto}
 .mail.letter h1,.mail.letter p,.mail.letter li{font-family:inherit;text-transform:none;letter-spacing:normal;color:#000}
+
+/* ---------- look: dusk sky, temple on the Sunday card, one color per area of the ward ----------
+   Colors: blue = Sunday & meetings, gold = people, green = youth & activities, violet = clerks & calendar, rose = welfare. */
+:root{
+  --blue1:#3f86d8;--blue2:#2459a0; --gold1:#cf8a1c;--gold2:#a05a0c; --green1:#23966f;--green2:#136650;
+  --violet1:#7f6ae0;--violet2:#5341ae; --rose1:#d5557c;--rose2:#9f2f57; --slate1:#64748b;--slate2:#434f61;
+  --lift:0 1px 2px rgba(16,24,38,.05),0 6px 18px rgba(16,24,38,.06);
+  --sky:linear-gradient(180deg,#cfe0f6 0,rgba(207,224,246,0) 340px);
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0a0f1a; --surface:#141c2b; --line:#263248;
+  --lift:0 1px 0 rgba(255,255,255,.04) inset,0 8px 22px rgba(0,0,0,.28);
+  --sky:radial-gradient(620px 300px at 85% -60px,rgba(214,140,70,.17),transparent 70%),radial-gradient(900px 420px at 25% -120px,rgba(58,116,204,.36),transparent 70%);
+}}
+@media screen{
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--sky);pointer-events:none}
+  .logo{box-shadow:0 4px 14px rgba(47,109,181,.4)}
+  .card,.rows,.tile,.gear{box-shadow:var(--lift)}
+  .hd h2{display:flex;align-items:center;gap:9px}
+  .hd h2::before{content:"";width:4px;height:1em;border-radius:2px;background:linear-gradient(var(--blue1),var(--violet1));flex:none}
+
+  /* highlighted card */
+  .card.hl{position:relative;overflow:hidden;border:0;color:#fff!important;box-shadow:0 12px 30px rgba(20,50,100,.34);
+    background:linear-gradient(115deg,#1b3f78 0,#2c5795 48%,#6d4f86 82%,#a8644f 118%)}
+  .card.hl h3{font-size:1.4rem}
+  .card.hl .kv span,.card.hl .muted,.card.hl small{color:#d3e0f3}
+  .card.hl .pill{background:rgba(255,255,255,.2);color:#fff}
+  a.card.hl::after{content:"";position:absolute;right:10px;bottom:0;width:150px;height:112px;opacity:.17;pointer-events:none;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 5 52 49' fill='%23fff'%3E%3Ccircle cx='32' cy='7.5' r='1.6'/%3E%3Cpath d='M32 9.5l3.2 12h-6.4z'/%3E%3Cpath d='M28.5 21h7v10h-7zM21 30h22v7H21zM11 36h42v14H11zM8 51h48v3H8z'/%3E%3C/svg%3E") right bottom/contain no-repeat}
+  a.card.hl>*{position:relative;z-index:1}
+
+  /* tiles and icons */
+  .ico{background:linear-gradient(145deg,var(--c1,var(--blue1)),var(--c2,var(--blue2)));color:#fff}
+  .tile{transition:transform .15s,border-color .15s;background:linear-gradient(180deg,color-mix(in srgb,var(--c1,var(--blue1)) 9%,var(--surface)),var(--surface) 70%)}
+  .tile .ico{width:48px;height:48px;border-radius:14px;box-shadow:0 5px 14px color-mix(in srgb,var(--c1,var(--blue1)) 34%,transparent)}
+  :is(.tile,.row):is([href="callings/"],[href="interviews/"],[href="visits/"]){--c1:var(--gold1);--c2:var(--gold2)}
+  :is(.tile,.row):is([href="youngmen/"],[href="rseq/"],[href="activities/"]){--c1:var(--green1);--c2:var(--green2)}
+  :is(.tile,.row):is([href="secretary/"],[href="clerk/"],[href="calendar/"]){--c1:var(--violet1);--c2:var(--violet2)}
+  :is(.tile,.row)[href="welfare/"]{--c1:var(--rose1);--c2:var(--rose2)}
+  .tile:is([href="handbook/"],[href="settings/"]){--c1:var(--slate1);--c2:var(--slate2)}
+  /* the color of each alert matches the tool it opens */
+  .row:is([href="talks/"],[href="agenda/"]){--c1:var(--blue1)}
+  .row:is([href="callings/"],[href="interviews/"],[href="visits/"],[href="youngmen/"],[href="secretary/"],[href="clerk/"],[href="calendar/"],[href="talks/"],[href="agenda/"])::before{content:"";width:4px;align-self:stretch;margin:3px 0;border-radius:2px;background:var(--c1);flex:none}
+
+  .btn.primary{background:linear-gradient(180deg,#3a78c4,#2a60a4);border-color:transparent;color:#fff}
+  .bnav{background:color-mix(in srgb,var(--surface) 84%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+  .bnav svg{box-sizing:content-box;padding:3px 14px;border-radius:999px}
+  .bnav a{padding-top:5px}
+  .bnav a[aria-current="page"] svg{background:var(--accent-soft)}
+}
+@media (hover:hover){.tile:hover{transform:translateY(-2px);border-color:var(--c1,var(--blue1))}a.row:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
