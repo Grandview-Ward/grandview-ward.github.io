@@ -3,6 +3,14 @@
 (function () {
   var h = App.h;
   var tab = 'week';
+  /* Four groups across the top; the second row shows the pages in the open group (each group remembers where you were). */
+  var GROUPS = [
+    ['This week', [['week', 'Overview'], ['assign', 'Assignments']]],
+    ['Meetings', [['prayers', 'Prayers'], ['council', 'Ward council'], ['youth', 'Youth council']]],
+    ['Interviews', [['birthdays', 'Youth interviews'], ['callings', 'Set aparts'], ['tithing', 'Tithing declaration']]],
+    ['Ordinances', [['children', 'Baptisms & 11s'], ['ordinances', 'All ordinances']]]
+  ];
+  var lastTab = {};
   var KINDS = ['Baptism (8-year-old)', 'Baptism (convert)', 'Confirmation', 'Baby blessing', 'Priesthood ordination', 'Young Women advancement', 'Other'];
 
   function bishop() { return App.people(/^bishop$/i)[0] || App.people(/bishop/i)[0] || ''; }
@@ -623,9 +631,16 @@
   }
 
   App.start('secretary', function (d) {
-    var tabBtn = function (k, t) { return h('button', { class: 'chip', 'aria-pressed': tab === k ? 'true' : 'false', onclick: function () { tab = k; App.paint(); } }, t); };
+    var g = GROUPS.filter(function (x) { return x[1].some(function (t) { return t[0] === tab; }); })[0];
+    lastTab[g[0]] = tab;
+    var go = function (k) { return function () { tab = k; App.paint(); }; };
     var out = [App.header('Executive Secretary', 'Prayers, council, ordinances & scheduling'),
-      h('div', { class: 'chips' }, tabBtn('week', 'This week'), tabBtn('prayers', 'Prayers'), tabBtn('council', 'Ward council'), tabBtn('youth', 'Youth council'), tabBtn('birthdays', 'Youth interviews'), tabBtn('children', 'Baptisms & 11s'), tabBtn('tithing', 'Tithing declaration'), tabBtn('ordinances', 'Ordinances'), tabBtn('callings', 'Set aparts'), tabBtn('assign', 'Assignments'))];
+      h('div', { class: 'chips' }, GROUPS.map(function (x) {
+        return h('button', { class: 'chip', 'aria-pressed': x === g ? 'true' : 'false', onclick: go(lastTab[x[0]] || x[1][0][0]) }, x[0]);
+      })),
+      h('div', { class: 'chips' }, g[1].map(function (t) {
+        return h('button', { class: 'btn sm' + (t[0] === tab ? ' primary' : ''), 'aria-pressed': t[0] === tab ? 'true' : 'false', onclick: go(t[0]) }, t[1]);
+      }))];
     if (tab === 'week') week(d, out);
     else if (tab === 'prayers') prayersTab(d, out);
     else if (tab === 'council') { wardCouncil(d, out); out.push(h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'The full agenda and action items are also in Agenda.')); }
