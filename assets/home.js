@@ -20,6 +20,49 @@
   ];
   var DONE_CALL = /recorded|declined/i;
 
+  /* My week: the next Sunday, Tuesday and Thursday, filled in from the calendars, plus to-dos (agenda action items due that day). */
+  function addTodo(date, a) {
+    App.form({
+      title: a ? 'To-do' : 'Add a to-do', value: a || { due: date, owner: App.me() || '' },
+      fields: [
+        { k: 'task', label: 'What needs to be done', required: true, type: 'textarea', rows: 2 },
+        { k: 'due', label: 'Day', type: 'date', required: true, half: true },
+        { k: 'owner', label: 'Who', half: true }
+      ],
+      onSave: function (o) { App.save('actions', o).then(function () { App.toast('Saved'); }); },
+      onDelete: a ? function () { App.remove('actions', a.id); } : null
+    });
+  }
+  function week(d) {
+    var me = (App.me() || '').toLowerCase();
+    var live = function (x) { return !/cancel|done|no show/i.test(x.status || ''); };
+    var dates = [0, 2, 4].map(function (dow) { return App.days(dow, 1)[0]; }).sort();
+    return h('div', { class: 'rows' }, dates.map(function (dt) {
+      var on = function (k) { return (d[k] || []).filter(function (x) { return x.date === dt && live(x); }); };
+      var ev = [];
+      on('wardcal').forEach(function (x) { ev.push([x.time, x.title, 'calendar/']); });
+      on('activities').forEach(function (x) { ev.push([x.time, x.title, 'activities/']); });
+      on('youngmen').forEach(function (x) { ev.push([x.time, 'Young Men: ' + (x.activity || 'activity'), 'youngmen/']); });
+      on('firesides').forEach(function (x) { ev.push([x.time, 'Youth fireside' + (x.topic ? ': ' + x.topic : ''), 'calendar/']); });
+      on('visits').forEach(function (x) { ev.push([x.time, 'Visit: ' + x.family, 'visits/']); });
+      var iv = on('interviews').sort(App.by('time'));
+      if (iv.length) ev.push([iv[0].time, iv.length + ' appointment' + (iv.length > 1 ? 's' : ''), 'interviews/']);
+      ev.sort(function (a, b) { return (a[0] || '') < (b[0] || '') ? -1 : 1; });
+      var todo = (d.actions || []).filter(function (a) { return a.due === dt && a.done !== 'yes' && (!a.owner || a.owner.toLowerCase() === me); });
+      return h('div', { class: 'row', style: 'cursor:default;align-items:flex-start' },
+        h('div', { style: 'width:64px;flex:none;font-weight:700;font-size:.9rem;padding-top:2px' }, App.fmt(dt).replace(/^(\w+), \w+ (\d+).*$/, '$1 $2')),
+        h('div', { class: 'rt', style: 'display:grid;gap:6px' },
+          ev.map(function (e) { return h('a', { href: e[2], style: 'color:inherit;text-decoration:none' }, h('b', null, (e[0] ? App.fmtTime(e[0]) + ' \u00b7 ' : '') + e[1])); }),
+          todo.map(function (a) {
+            return h('div', { style: 'display:flex;gap:8px;align-items:center' },
+              h('input', { type: 'checkbox', style: 'width:20px;height:20px;flex:none', 'aria-label': 'Done: ' + a.task, onclick: function () { App.save('actions', Object.assign({}, a, { done: 'yes' })).then(function () { App.toast('Done'); }); } }),
+              h('span', { style: 'cursor:pointer', onclick: function () { addTodo(dt, a); } }, a.task));
+          }),
+          !ev.length && !todo.length ? h('small', null, 'Nothing planned') : null),
+        h('button', { class: 'btn sm', 'aria-label': 'Add a to-do for ' + App.fmt(dt), onclick: function () { addTodo(dt); } }, '+ To-do'));
+    }));
+  }
+
   App.start('home', function (d) {
     var sun = App.nextSunday();
     var isFast = App.fast(d, sun);
@@ -42,7 +85,7 @@
       var n = (d.talks || []).filter(function (t) { return t.date === s; }).length;
       if (!n && !App.fast(d, s)) att.push(['talks/', 'No speakers yet for ' + App.fmt(s), 'Talks']);
     });
-    var unsent = (d.talks || []).filter(function (t) { return !t.sentAt && App.daysUntil(t.date) >= 0; });
+    var unsent = (d.talks || []).filter(function (t) { return !t.sentAt && App.daysUntil(t.date) >= 0 && !/^high council speaker/i.test(t.topic || ''); }); // the stake assigns high council speakers
     if (unsent.length) att.push(['talks/', unsent.length + ' talk invite' + (unsent.length > 1 ? 's' : '') + ' not sent', unsent.map(function (t) { return t.speaker; }).join(', ')]);
     var open = (d.callings || []).filter(function (c) { return !DONE_CALL.test(c.status || ''); });
     if (open.length) att.push(['callings/', open.length + ' calling' + (open.length > 1 ? 's' : '') + ' in progress', 'Tap to see the next steps']);
@@ -106,6 +149,8 @@
     return [
       App.header('', '', { back: false }),
       card,
+      h('div', { class: 'hd' }, h('h2', null, 'My week')),
+      week(d),
       h('div', { class: 'hd' }, h('h2', null, 'Needs attention')),
       att.length ? h('div', { class: 'rows' }, att.map(function (a) {
         return h('a', { class: 'row', href: a[0] }, h('div', { class: 'rt' }, h('b', null, a[1]), h('small', null, a[2])), h('i', { class: 'go' }, '›'));
