@@ -255,8 +255,8 @@
     return [
       App.header('RS & EQ', 'Relief Society · Elders Quorum'),
       h('div', { class: 'chips' }, chip('', 'Both'), chip('Relief Society', 'Relief Society' + (openCount('Relief Society') ? ' (' + openCount('Relief Society') + ')' : '')), chip('Elders Quorum', 'Elders Quorum' + (openCount('Elders Quorum') ? ' (' + openCount('Elders Quorum') + ')' : ''))),
-      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('bdays', 'Birthdays'), tb('meals', 'Meals'), tb('selfrel', 'Self-reliance form'))
-    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : tab === 'bdays' ? birthdays(d) : tab === 'selfrel' ? selfReliance() : actions(d)).concat([
+      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('bdays', 'Birthdays'), tb('meals', 'Meals'), tb('selfrel', 'Self-reliance form'), App.resources ? tb('help', 'Community resources') : null)
+    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : tab === 'bdays' ? birthdays(d) : tab === 'selfrel' ? selfReliance() : tab === 'help' ? App.resources() : actions(d)).concat([
       h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, App.limited()
         ? 'The bishopric can see this page and add action items for you. Welfare needs go on the locked Welfare page.'
         : 'Relief Society and Elders Quorum presidencies see this page with the activities passcode. Add action items here to hand them something from ward council.')
