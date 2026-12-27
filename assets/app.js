@@ -34,6 +34,15 @@
   var LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2f6db5"/><g fill="#fff"><circle cx="32" cy="7.5" r="1.6"/><path d="M32 9.5l3.2 12h-6.4z"/><rect x="28.5" y="21" width="7" height="10"/><rect x="21" y="30" width="22" height="7"/><rect x="11" y="36" width="42" height="14" rx="1"/><rect x="8" y="51" width="48" height="3" rx="1.5"/></g><g fill="#2f6db5"><rect x="15" y="40" width="2" height="7"/><rect x="20" y="40" width="2" height="7"/><rect x="25" y="40" width="2" height="7"/><rect x="31" y="40" width="2" height="7"/><rect x="37" y="40" width="2" height="7"/><rect x="42" y="40" width="2" height="7"/><rect x="47" y="40" width="2" height="7"/><rect x="31" y="24" width="2" height="5"/></g></svg>';
 
   /* tiny element builder: h('div', {class:'x', onclick:fn}, 'text', child, [children]) */
+  /* Light or dark: 'auto' follows the phone or computer. Kept on this device only. */
+  function theme(t) {
+    if (t) { if (t === 'auto') store.del('theme'); else store.set('theme', t); }
+    var now = store.get('theme', 'auto'), root = document.documentElement;
+    if (now === 'light' || now === 'dark') root.setAttribute('data-theme', now); else { now = 'auto'; root.removeAttribute('data-theme'); }
+    return now;
+  }
+  theme();
+
   function h(tag, attrs) {
     var el = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
@@ -505,7 +514,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
