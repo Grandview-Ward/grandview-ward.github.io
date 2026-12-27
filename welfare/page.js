@@ -160,7 +160,7 @@
     ];
   }
 
-  var lastSeen = '';
+  var lastSeen = '', showHelp = false;
   App.start('welfare', function (d) {
     var limited = d.role === 'activities';
     // new data from another person: decrypt again
@@ -169,6 +169,11 @@
     lastSeen = sig;
     var out = [App.header('Welfare', 'Bishop · Relief Society · Elders Quorum', limited ? { back: false } : null)];
     if (limited) out.push(h('a', { class: 'btn sm', style: 'justify-self:start', href: '../activities/' }, '‹ Ward activities'));
+    if (App.resources) { // general information, so it doesn't need the welfare password
+      var chip = function (on, t) { return h('button', { class: 'chip', 'aria-pressed': showHelp === on ? 'true' : 'false', onclick: function () { showHelp = on; App.paint(); } }, t); };
+      out.push(h('div', { class: 'chips noprint' }, chip(false, 'Who we\u2019re helping'), chip(true, 'Community resources')));
+      if (showHelp) return out.concat(App.resources());
+    }
     if (!window.crypto || !crypto.subtle) out.push(h('p', { class: 'empty' }, 'This browser can’t lock entries. Open the app in Safari or Chrome.'));
     else if (!key) out.push(lockScreen(d));
     else out = out.concat(list(d));
