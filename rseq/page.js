@@ -171,6 +171,36 @@
     return out;
   }
 
+  /* ---------- the Church's Self-Reliance Plan form (nothing about who gets it is saved in the app) ---------- */
+  var SR_FORM = 'https://assets.churchofjesuschrist.org/72/e6/72e6cfb30aff11eca545eeeeac1e6659b3d07aee/self_reliance_plan_for_members.pdf';
+  var SR_EMAIL = 'ifgrandviewbishopric@gmail.com';
+  function srMessage() {
+    return ['Hi,', '',
+      'We\u2019re glad to help. The first step is the Church\u2019s Self-Reliance Plan. It walks through your needs, income, expenses and goals so we can work on a plan together:', '',
+      SR_FORM, '',
+      'Because the form has private information, we\u2019d prefer that you print it, fill it out by hand and give it in person to the bishop or to the Relief Society or Elders Quorum president.', '',
+      'If you\u2019d rather email it, send it to ' + SR_EMAIL + '. We do everything we can to keep it safe, but paper is the most private option.', '',
+      'If you\u2019d like help filling it out, or need a printed copy, just let us know.', '',
+      'Thank you,', App.me() || ''].join('\n');
+  }
+  function selfReliance() {
+    var copy = function () { if (navigator.clipboard) navigator.clipboard.writeText(srMessage()).then(function () { App.toast('Copied. Paste it in a text or email.'); }, function () { App.toast('Could not copy', true); }); };
+    return [
+      h('div', { class: 'hd' }, h('h2', null, 'Self-Reliance Plan')),
+      h('div', { class: 'card' },
+        h('b', null, 'The form for anyone asking for help'),
+        h('small', { class: 'muted' }, 'Send it, or print it and hand it over. Paper copies are preferred, for privacy.'),
+        h('div', { class: 'chips' },
+          h('a', { class: 'btn primary', href: SR_FORM, target: '_blank', rel: 'noopener' }, 'Open & print'),
+          h('a', { class: 'btn', href: 'mailto:?subject=' + encodeURIComponent('Self-Reliance Plan') + '&body=' + encodeURIComponent(srMessage()) }, 'Email it'),
+          h('button', { class: 'btn', onclick: copy }, 'Copy message'),
+          navigator.share ? h('button', { class: 'btn', onclick: function () { navigator.share({ text: srMessage() }).catch(function () {}); } }, 'Share') : null)),
+      h('div', { class: 'grp' }, 'What the message says'),
+      h('div', { class: 'card', style: 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:.93rem' }, srMessage()),
+      h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Give completed forms to the bishop. Don\u2019t put what\u2019s on them, or who filled one out, in action items or visits.')
+    ];
+  }
+
   function visitRow(v) {
     var done = /done/i.test(v.status || ''), off = /cancel/i.test(v.status || '');
     return h('button', { class: 'row' + (done || off ? ' done' : ''), onclick: function () { editVisit(v); } },
@@ -225,8 +255,8 @@
     return [
       App.header('RS & EQ', 'Relief Society · Elders Quorum'),
       h('div', { class: 'chips' }, chip('', 'Both'), chip('Relief Society', 'Relief Society' + (openCount('Relief Society') ? ' (' + openCount('Relief Society') + ')' : '')), chip('Elders Quorum', 'Elders Quorum' + (openCount('Elders Quorum') ? ' (' + openCount('Elders Quorum') + ')' : ''))),
-      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('bdays', 'Birthdays'), tb('meals', 'Meals'))
-    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : tab === 'bdays' ? birthdays(d) : actions(d)).concat([
+      h('div', { class: 'chips' }, tb('actions', 'Action items'), tb('visits', 'Visits'), tb('bdays', 'Birthdays'), tb('meals', 'Meals'), tb('selfrel', 'Self-reliance form'))
+    ].concat(tab === 'visits' ? visits(d) : tab === 'meals' ? meals(d) : tab === 'bdays' ? birthdays(d) : tab === 'selfrel' ? selfReliance() : actions(d)).concat([
       h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, App.limited()
         ? 'The bishopric can see this page and add action items for you. Welfare needs go on the locked Welfare page.'
         : 'Relief Society and Elders Quorum presidencies see this page with the activities passcode. Add action items here to hand them something from ward council.')
