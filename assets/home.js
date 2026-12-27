@@ -63,6 +63,51 @@
     }));
   }
 
+  /* Clearing alerts: swipe one left (or tap its x). It's remembered on this device only, and the alert comes back if it changes
+     (another invite to send, a new name...). Day counts are ignored so a countdown doesn't bring it back every morning. */
+  var showCleared = false;
+  function alertKey(a) { return (a[0] + '|' + a[1] + '|' + a[2]).replace(/\d+ days? left/g, ''); }
+  function cleared(list) { try { if (list) localStorage.setItem('ward.cleared', JSON.stringify(list)); return JSON.parse(localStorage.getItem('ward.cleared') || '[]'); } catch (e) { return []; } }
+  function alertRow(a, i) {
+    var clear = function () { cleared(cleared().concat([alertKey(a)])); App.toast('Cleared on this device'); App.paint(); };
+    var x0 = null, y0 = 0, dx = 0, moved = false;
+    var front = h('div', { style: 'display:flex;align-items:stretch;position:relative;background:var(--surface);touch-action:pan-y' },
+      h('a', { class: 'row', href: a[0], draggable: 'false', style: 'border-top:0;width:auto;flex:1', onclick: function (e) { if (moved) { e.preventDefault(); moved = false; } } }, h('div', { class: 'rt' }, h('b', null, a[1]), h('small', null, a[2]))),
+      h('button', { 'aria-label': 'Clear: ' + a[1], title: 'Clear', style: 'width:48px;flex:none;border:0;background:none;color:var(--muted);font-size:1.4rem;line-height:1;cursor:pointer', onclick: clear }, '\u00d7'));
+    var settle = function (x) { front.style.transition = 'transform .18s'; front.style.transform = x ? 'translateX(' + x + ')' : ''; };
+    front.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; moved = false; front.style.transition = ''; }, { passive: true });
+    front.addEventListener('touchmove', function (e) {
+      if (x0 === null) return;
+      var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!moved && Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { x0 = null; return; } // scrolling the page
+      if (Math.abs(mx) > 8) moved = true;
+      dx = moved ? Math.min(0, mx) : 0;
+      front.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
+    }, { passive: true });
+    front.addEventListener('touchend', function () {
+      if (x0 === null) return;
+      x0 = null;
+      if (dx < -Math.min(110, front.offsetWidth * 0.35)) { settle('-100%'); setTimeout(clear, 180); } else settle('');
+    });
+    front.addEventListener('touchcancel', function () { x0 = null; moved = false; settle(''); });
+    return h('div', { style: 'position:relative;overflow:hidden;background:#b3261e' + (i ? ';border-top:1px solid var(--line)' : '') },
+      h('div', { 'aria-hidden': 'true', style: 'position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:18px;color:#fff;font-weight:700' }, 'Clear'), front);
+  }
+  function attention(att) {
+    var now = att.map(alertKey), gone = cleared().filter(function (k) { return now.indexOf(k) >= 0; });
+    cleared(gone); // forget alerts that are no longer there, so they can show again next time
+    var on = att.filter(function (a) { return gone.indexOf(alertKey(a)) < 0; }), off = att.filter(function (a) { return gone.indexOf(alertKey(a)) >= 0; });
+    if (!off.length) showCleared = false;
+    return [
+      on.length ? h('div', { class: 'rows' }, on.map(alertRow)) : h('p', { class: 'empty' }, off.length ? 'Nothing else needs attention.' : 'All caught up.'),
+      off.length ? h('button', { class: 'btn sm', style: 'justify-self:center;align-self:center', onclick: function () { showCleared = !showCleared; App.paint(); } }, showCleared ? 'Hide cleared' : 'Cleared (' + off.length + ')') : null,
+      showCleared ? h('div', { class: 'rows' }, off.map(function (a) {
+        return h('div', { class: 'row', style: 'cursor:default' }, h('div', { class: 'rt' }, h('b', { style: 'color:var(--muted)' }, a[1]), h('small', null, a[2])),
+          h('button', { class: 'btn sm', onclick: function () { cleared(cleared().filter(function (k) { return k !== alertKey(a); })); App.paint(); } }, 'Put back'));
+      })) : null
+    ];
+  }
+
   App.start('home', function (d) {
     var sun = App.nextSunday();
     var isFast = App.fast(d, sun);
@@ -152,9 +197,7 @@
       h('div', { class: 'hd' }, h('h2', null, 'My week')),
       week(d),
       h('div', { class: 'hd' }, h('h2', null, 'Needs attention')),
-      att.length ? h('div', { class: 'rows' }, att.map(function (a) {
-        return h('a', { class: 'row', href: a[0] }, h('div', { class: 'rt' }, h('b', null, a[1]), h('small', null, a[2])), h('i', { class: 'go' }, '›'));
-      })) : h('p', { class: 'empty' }, 'All caught up.'),
+      attention(att),
       h('div', { class: 'hd' }, h('h2', null, 'Tools')),
       h('div', { class: 'tiles' }, TOOLS.map(function (t) {
         return h('a', { class: 'tile', href: t[0] + '/' }, h('div', { class: 'ico', html: App.svg(t[0]) }), h('b', null, t[1]), h('small', null, t[2]));
