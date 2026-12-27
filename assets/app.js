@@ -473,6 +473,70 @@
     ] };
   }
 
+  /* Community help in Idaho Falls, shown on RS & EQ and Welfare. To change one, edit it here.
+     n: name, d: what they do, p: phone, a: address, w: when, u: website */
+  var HELP_CHECKED = 'December 2026';
+  var HELP = [
+    ['Start here', [
+      { n: '2-1-1 Idaho CareLine', d: 'Free referrals for food, rent, utilities, clothing, shelter and more', p: '211', w: 'Weekdays' }]],
+    ['Free food', [
+      { n: 'Community Food Basket', d: 'Groceries, up to 6 times every 6 months. Anyone with a food need is welcome.', p: '208-524-0994', a: '351 W 14th St', w: 'Mon 3\u20135 \u00b7 Tue, Wed, Fri 4\u20135 \u00b7 Thu 5\u20136 pm', u: 'https://www.feedidahofalls.org/' },
+      { n: 'Idaho Falls Soup Kitchen', d: 'Free hot lunch', p: '208-557-5750', a: '301 S Boulevard', w: 'Noon\u20131 pm. Call to check which days.', u: 'https://ifsoupkitchen.org/community' },
+      { n: 'Idaho Falls Rescue Mission dinner', d: 'Free hot dinner every night for anyone', p: '208-552-5575', w: 'About 6 pm. Call for the time and place.', u: 'https://ifrescuemission.org/' },
+      { n: 'St. Vincent de Paul food pantry', d: 'Fresh and canned food; ask about other help', p: '208-522-6280', a: '805 S Holmes Ave', w: 'Mon, Wed, Fri 1\u20134 pm', u: 'https://idahofallsstvincentdepaul.org/what-we-do/food-pantry-and-social-services/' },
+      { n: 'Salvation Army food pantry', d: 'Choose your own groceries', p: '208-522-7200', a: '605 N Boulevard', w: 'Mon, Tue, Thu 9:30 am\u201312:30 pm. Call about Wed and Fri.', u: 'https://idahofalls.salvationarmy.org/' },
+      { n: 'Cornerstone Pentecostal pantry', d: 'Emergency food', p: '208-529-1066', a: '793 Cleveland St', w: 'Thu 10:30 am' },
+      { n: 'SNAP (food stamps)', d: 'Monthly help buying groceries', p: '877-456-1233', a: '150 Shoup Ave', u: 'https://healthandwelfare.idaho.gov/services-programs/food-assistance/apply-snap' },
+      { n: 'WIC', d: 'Food for pregnant women, new mothers, babies and children under 5 (Eastern Idaho Public Health)', p: '208-522-0310', a: '1250 Hollipark Dr', w: 'Mon\u2013Fri 8\u20135, closed noon\u20131', u: 'https://eiph.id.gov/office-locations/' },
+      { n: 'Senior meals', d: 'Hot lunches at the senior center, or delivered to homebound seniors 60 and over', u: 'https://www.ifsccc.org/services' }]],
+    ['Shelter & housing', [
+      { n: 'Housing Access Point (CLUB, Inc.)', d: 'First call for anyone homeless or about to be', p: '208-529-4673', w: 'Mon, Tue, Thu, Fri 9\u20135. Call before going.', u: 'https://www.idahohousing.com/homeless-resources/' },
+      { n: 'City of Refuge', d: 'Men\u2019s shelter (Rescue Mission)', p: '208-552-5575', a: '840 Park Ave' },
+      { n: 'Ruth House', d: 'Women\u2019s shelter (Rescue Mission main line)', p: '208-745-3352', a: '3130 S Yellowstone Hwy' },
+      { n: 'The Haven', d: 'Shelter for women with children (Rescue Mission)', p: '208-523-6413', a: '2480 S Yellowstone Hwy' },
+      { n: 'Promise Ridge', d: 'Emergency shelter for women with children', p: '208-346-8320', a: '288 N Ridge Ave' }]],
+    ['Rent, utilities & heat', [
+      { n: 'EICAP', d: 'Heating bills, weatherization, housing, Head Start and senior services', p: '208-522-5391', a: '935 E Lincoln Rd', w: 'Heating help runs Nov 1 \u2013 Mar 31', u: 'https://www.eicap.org/' },
+      { n: 'Salvation Army', d: 'Rent and utility help for a limited number each month', p: '208-522-7200', a: '605 N Boulevard' },
+      { n: 'Community Council of Idaho', d: 'Some food, rent and utility help', p: '208-524-0980', a: '1349 S Holmes Ave' }]],
+    ['Clothing & furniture', [
+      { n: 'St. Vincent de Paul thrift store', d: 'Low-cost clothing and household goods; ask about help with basic needs', p: '208-528-9979', a: '805 S Holmes Ave', w: 'Mon\u2013Sat 9\u20135:30' }]],
+    ['Doctor, dentist & medicine', [
+      { n: 'Community Family Clinic', d: 'Medical care and counseling, priced by income. Dental: 208-281-1222.', p: '208-528-7655', a: '2100 Alan St', u: 'https://idahocfc.org/' },
+      { n: 'FreeMed', d: 'Free or low-cost prescriptions for people without insurance', p: '208-528-6337', a: '301 S Boulevard', w: 'Mon\u2013Thu 9\u20132' }]],
+    ['Crisis & safety', [
+      { n: '988 Lifeline', d: 'Suicide or mental health crisis. Call or text any time.', p: '988' },
+      { n: 'Behavioral Health Crisis Center', d: 'Free mental health and addiction help for adults', p: '208-522-0727', a: '1650 N Holmes Ave', w: 'Open 24 hours' },
+      { n: 'Domestic Violence & Sexual Assault Center', d: 'Safety planning, emergency shelter and support', p: '208-235-2412', w: 'Crisis line, 24 hours' }]],
+    ['Work, legal, rides & veterans', [
+      { n: 'Idaho Department of Labor', d: 'Job listings, training and unemployment', p: '208-557-2500', a: '1515 E Lincoln Rd' },
+      { n: 'Idaho Legal Aid', d: 'Free civil legal help, such as housing or family safety', p: '208-524-3660', a: '482 Constitution Way, Suite 101' },
+      { n: 'Greater Idaho Falls Transit', d: 'On-demand rides around town', p: '208-999-4438' },
+      { n: 'Homeless veterans call center', d: 'For veterans who are homeless or close to it', p: '877-424-3838', w: '24 hours' }]]
+  ];
+  function helpText(list) { return list.map(function (x) { return [x.n, x.d, x.p && 'Call ' + x.p, x.a && x.a + ', Idaho Falls', x.w].filter(Boolean).join('\n'); }).join('\n\n'); }
+  function sendText(text) {
+    if (navigator.share) navigator.share({ text: text }).catch(function () { });
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Copied. Paste it in a text or email.'); }, function () { toast('Could not copy', true); });
+  }
+  function resources() {
+    return [
+      h('div', { class: 'hd' }, h('h2', null, 'Community resources'), h('button', { class: 'btn noprint', onclick: function () { window.print(); } }, 'Print')),
+      h('p', { class: 'muted', style: 'font-size:.88rem;margin:0' }, 'Help in Idaho Falls for anyone who needs it. Checked ' + HELP_CHECKED + '. Hours change, so call before sending someone. In an emergency, call 911.')
+    ].concat(HELP.map(function (g) {
+      return [h('div', { class: 'hd' }, h('div', { class: 'grp', style: 'margin:6px 2px' }, g[0]), h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + g[0], onclick: function () { sendText(g[0] + '\n\n' + helpText(g[1])); } }, 'Share list')),
+        h('div', { class: 'rows' }, g[1].map(function (x) {
+          return h('div', { class: 'row', style: 'cursor:default;align-items:flex-start;flex-wrap:wrap' },
+            h('div', { class: 'rt', style: 'flex:1 1 220px' }, h('b', null, x.n), h('small', null, x.d), x.w ? h('small', null, x.w) : null,
+              x.a ? h('small', null, h('a', { style: 'color:var(--accent-dark)', target: '_blank', rel: 'noopener', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.a + ', Idaho Falls, ID') }, x.a)) : null),
+            h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
+              x.p ? h('a', { class: 'btn sm primary', href: 'tel:' + x.p.replace(/\D/g, '') }, x.p) : null,
+              x.u ? h('a', { class: 'btn sm noprint', href: x.u, target: '_blank', rel: 'noopener' }, 'Website') : null,
+              h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + x.n, onclick: function () { sendText(helpText([x])); } }, 'Share')));
+        }))];
+    }));
+  }
+
   function nav(current) {
     var n = h('nav', { class: 'bnav noprint', 'aria-label': 'Main' }, h('ul', null, NAV.map(function (t) {
       return h('li', null, h('a', { href: BASE + t[2], 'aria-current': t[0] === current ? 'page' : null, html: svg(t[0]) + '<span>' + t[1] + '</span>' }));
@@ -514,7 +578,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, resources: resources, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
