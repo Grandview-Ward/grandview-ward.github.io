@@ -157,7 +157,7 @@ body.kb-open .bnav{display:none}
   :is(.tile,.row):is([href="callings/"],[href="interviews/"],[href="visits/"]){--c1:var(--gold1);--c2:var(--gold2)}
   :is(.tile,.row):is([href="youngmen/"],[href="rseq/"],[href="activities/"]){--c1:var(--green1);--c2:var(--green2)}
   :is(.tile,.row):is([href="secretary/"],[href="clerk/"],[href="calendar/"]){--c1:var(--violet1);--c2:var(--violet2)}
-  :is(.tile,.row)[href="welfare/"]{--c1:var(--rose1);--c2:var(--rose2)}
+  :is(.tile,.row):is([href="welfare/"],[href="resources/"]){--c1:var(--rose1);--c2:var(--rose2)}
   .tile:is([href="handbook/"],[href="settings/"]){--c1:var(--slate1);--c2:var(--slate2)}
   /* the color of each alert matches the tool it opens */
   .row:is([href="talks/"],[href="agenda/"]){--c1:var(--blue1)}
