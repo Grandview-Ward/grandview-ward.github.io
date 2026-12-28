@@ -176,11 +176,12 @@
   var SR_EMAIL = 'ifgrandviewbishopric@gmail.com';
   function srMessage() {
     return ['Hi,', '',
-      'We\u2019re glad to help. The first step is the Church\u2019s Self-Reliance Plan. It walks through your needs, income, expenses and goals so we can work on a plan together:', '',
+      'We\u2019re glad to help. Here are two things to start with.', '',
+      '1. Temporal Assistance and Self-Reliance: one page on how Church help works. In short, start with family and community resources, and we\u2019ll help you look. Then your EQ or RS president reviews your plan with you and talks with the bishop, who decides what help is given.', '',
+      '2. The Self-Reliance Plan: please fill this out first. It covers your needs, income, expenses and goals:',
       SR_FORM, '',
-      'Because the form has private information, we\u2019d prefer that you print it, fill it out by hand and give it in person to the bishop or to the Relief Society or Elders Quorum president.', '',
-      'If you\u2019d rather email it, send it to ' + SR_EMAIL + '. We do everything we can to keep it safe, but paper is the most private option.', '',
-      'If you\u2019d like help filling it out, or need a printed copy, just let us know.', '',
+      'The form is private, so we\u2019d prefer that you fill it out on paper and hand it to the bishop or your EQ or RS president. If you\u2019d rather email it, send it to ' + SR_EMAIL + '.', '',
+      'If it\u2019s urgent, or you\u2019d like help or a printed copy, tell us right away.', '',
       'Thank you,', /belloli/i.test(App.me() || '') ? 'Bishop Belloli' : App.me() || ''].join('\n');
   }
   function selfReliance() {
@@ -191,10 +192,10 @@
         h('b', null, 'The form for anyone asking for help'),
         h('small', { class: 'muted' }, 'Send it, or print it and hand it over. Paper copies are preferred, for privacy.'),
         h('div', { class: 'chips' },
-          h('a', { class: 'btn primary', href: SR_FORM, target: '_blank', rel: 'noopener' }, 'Open & print'),
-          h('a', { class: 'btn', href: 'mailto:?subject=' + encodeURIComponent('Self-Reliance Plan') + '&body=' + encodeURIComponent(srMessage()) }, 'Email it'),
-          h('button', { class: 'btn', onclick: copy }, 'Copy message'),
-          navigator.share ? h('button', { class: 'btn', onclick: function () { navigator.share({ text: srMessage() }).catch(function () {}); } }, 'Share') : null)),
+          h('a', { class: 'btn', href: SR_FORM, target: '_blank', rel: 'noopener' }, 'Open form'),
+          App.sendPaper ? h('button', { class: 'btn primary', onclick: function () { App.sendPaper('member', 'Temporal Assistance and Self-Reliance', srMessage()); } }, 'Email both') : null,
+          h('button', { class: 'btn', onclick: copy }, 'Copy message')),
+        h('small', { class: 'muted' }, 'Email both opens a message with the Temporal Assistance page attached and a link to the form. On a computer, the page downloads and you attach it yourself.')),
       App.papers ? h('div', { class: 'grp' }, 'To go with it') : null,
       App.papers ? App.papers(['member', 'checklist']) : null,
       h('div', { class: 'grp' }, 'What the message says'),
