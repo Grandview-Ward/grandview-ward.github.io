@@ -537,10 +537,81 @@
     'Crisis & safety': ['.7 .16 .42', 'M 12 20 C 4 14.5 3 11 3 8.8 C 3 4.5 9.5 2.8 12 7.5 C 14.5 2.8 21 4.5 21 8.8 C 21 11 20 14.5 12 20 Z'],
     'Work, legal, rides & veterans': ['.27 .34 .44', 'M 3.5 8 L 20.5 8 L 20.5 19.5 L 3.5 19.5 Z M 8.5 8 L 8.5 4.5 L 15.5 4.5 L 15.5 8 M 3.5 13 L 20.5 13']
   };
-  function helpPdf() {
+  /* The two help pages for members and leaders. The app only makes a blank PDF; nothing anyone fills in is saved here. To change the wording, edit it here.
+     h: heading (symbol, words), p: paragraph, n: numbered step, b: bullet, c: checkbox (words, width of a blank to type in), cc: checkboxes in two columns, f: blanks, note: shaded side note, t: table, page: new page. **Two stars** make bold. */
+  var PAPERS = {
+    member: {
+      n: 'Temporal Assistance and Self-Reliance', d: 'One page for members: how Church help works and ways to serve', sub: 'Grandview Ward', foot: 'Private: we keep requests confidential, and ask you to do the same.',
+      v: [
+        ['p', 'King Benjamin asked, \u201cAre we not all beggars?\u201d (Mosiah 4:19). We all depend on God, and we all need help at times.'],
+        ['h', 'sprout', 'What Church help is for'],
+        ['p', 'The purpose of Church assistance is to **sustain life, not lifestyle**. It helps with basic needs, and it is **meant to be temporary** while we work together toward self-reliance.'],
+        ['h', 'people', 'Family and community first'],
+        ['p', 'Start with your own means, extended family and our **Community Resources list**. Just knowing what\u2019s out there is the key, and sometimes Church assistance isn\u2019t needed. We will help you look.'],
+        ['h', 'form', 'How it works'],
+        ['n', '**Talk with us.** Contact the elders quorum president, Relief Society president or bishop. If the need is urgent, tell us right away, and we\u2019ll help you with the form.'],
+        ['n', '**Fill out the Self-Reliance Plan first.** We\u2019ll send you the PDF. Please return it right away.'],
+        ['n', '**Meet with your EQ or RS president** to review your plan and go over resources.'],
+        ['n', '**Your president talks with the bishop,** who decides what help is given and for how long.'],
+        ['n', '**Talk about ways to serve.** It depends on you and your situation. See the ideas below.'],
+        ['n', '**Review each month** with your president while help continues.'],
+        ['h', 'food', 'Food before cash'],
+        ['p', 'We help with food and basic goods first, so your own money can go to other bills. We avoid giving cash. If other help is approved, we pay the business directly when possible.'],
+        ['h', 'gift', 'Fast offerings are sacred'],
+        ['p', 'Members fast and give so that others can have food, housing and other basics. These are **sacred funds**, used with care. They \u201cmay not be used to pay consumer debt\u201d (Handbook 22.5.2.2), such as credit cards and personal loans, or debts from a failed business or investment.'],
+        ['h', 'heart', 'Work and sacrifice'],
+        ['p', 'We believe in work, sacrifice and service: \u201cIn the sweat of thy face shalt thou eat bread\u201d (Genesis 3:19). This is not repayment, but we invite everyone who receives help to serve as they are able.'], ['p', '**Here are some ways to give back:**'],
+        ['b', '**Attend the ward financial class,** held the first Sunday of each month and on request.'],
+        ['b', '**Help clean the church,** Saturdays at 9 am in March, June, September and December.'],
+        ['b', '**Volunteer at the Community Food Basket.** Call 208-524-0994 or visit feedidahofalls.org.'],
+        ['b', '**Visit your ministering families** and tell us about your experience. You set up the visits.'],
+        ['b', '**Live the Golden Rule.** Love your neighbor, and tell us about it if you\u2019d like.']
+      ]
+    },
+    checklist: {
+      n: 'EQ and RS Leader Checklist', title: 'Leader Checklist', d: 'Two pages for presidents and counselors. Fill it in on a phone or computer, or print it.', sub: 'Temporal Assistance and Self-Reliance \u00b7 EQ and RS presidents', foot: 'Confidential. The bishop keeps all finished checklists.',
+      v: [
+        ['f', 'Name or initials:', 'Date started:'], ['f', 'President or counselor:', 'Phone:'],
+        ['p', '**Keep it brief.** Don\u2019t write down dollar amounts, account numbers or personal details. If the president is busy, a counselor can help.'],
+        ['h', 'people', '1. First talk'],
+        ['c', '**Let the bishop know,** and ask if he\u2019d like you to help with the plan.'], ['c', 'Ask what is needed most, and by when.'],
+        ['c', '**Urgent?** No food, a shutoff, an eviction or no safe place to stay: **call the bishop today.**'],
+        ['c', 'Send the Self-Reliance Plan and the Community Resources list.'], ['c', 'Share the Temporal Assistance and Self-Reliance page.'], ['c', 'Set a time to meet. Date:', 130],
+        ['note', '**Side note: if someone isn\u2019t safe.** In danger, call 911. Abuse at home: Domestic Violence & Sexual Assault Center, 24 hours, 208-235-2412. Thoughts of suicide or a mental health crisis: call or text 988.'],
+        ['h', 'form', '2. Review the Self-Reliance Plan together'],
+        ['c', 'The form is filled out. Help with any part that is hard.'], ['c', 'Go over income, expenses, and bills that are due or past due.'],
+        ['c', 'Talk about what they can do themselves and how extended family can help.'], ['c', 'Pick one or two goals, such as a job, a budget or schooling.'],
+        ['h', 'food', '3. Go over resources'],
+        ['p', 'Check each one they will contact. Details are on the Community Resources list.'],
+        ['cc', '2-1-1 CareLine: 211', 'LIHEAP heating help: 208-522-5391'], ['cc', 'Community Food Basket: 208-524-0994', 'Community Family Clinic: 208-528-7655'], ['cc', 'Salvation Army: 208-522-7200', 'FreeMed: 208-528-6337'],
+        ['cc', 'SNAP: 877-456-1233', 'LIFE, Inc., disability: 208-529-8610'], ['cc', 'WIC: 208-522-0310', 'Dept. of Labor, jobs: 208-557-2500'], ['cc', 'CLUB, Inc., housing: 208-529-4673', 'Other:', 170],
+        ['page'],
+        ['h', 'gift', '4. Talk with the bishop'],
+        ['p', 'Only the bishop can approve help. Please don\u2019t promise anything before he decides.'],
+        ['c', 'Share the plan, the resources tried and what is still needed.'], ['c', 'Food and basic goods come first. For any bill, bring a copy and the business to pay.'],
+        ['c', 'No credit cards, personal loans, or debts from a failed business or investment.'], ['c', 'The bishop has decided, and the family knows.'], ['f', 'Next step:', 'Date:'],
+        ['h', 'heart', '5. Talk about ways to serve'],
+        ['p', 'This depends on the person. Invite them to pick something that fits their health, time and situation. Not everyone will be able to, and that\u2019s okay.'],
+        ['c', 'Attend the ward financial class (first Sunday of each month and on request)'], ['c', 'Help clean the church (Saturdays at 9 am in March, June, September and December)'],
+        ['c', 'Volunteer at the Community Food Basket (208-524-0994)'], ['c', 'Visit their ministering families'], ['c', 'Live the Golden Rule: love and serve a neighbor'], ['c', 'Something else that fits:', 280], ['c', 'Not right now. Talk about it again at a monthly review.'],
+        ['h', 'sprout', '6. Review monthly while help continues'],
+        ['t', 5, ['Date', 60], ['Help still needed?', 130], ['Resources used', 120], ['Service', 86], ['Next step', 120]],
+        ['c', 'Still need help? Update the plan and talk with the bishop again.'], ['c', 'Help has ended? Celebrate, keep in touch, and **give this checklist to the bishop.**']
+      ]
+    }
+  };
+  var PAPER_ART = {
+    sprout: ['.07 .45 .33', 'M 12 21 L 12 11 M 12 14 C 12 9 8 7 4 7 C 4 12 8 14 12 14 M 12 11 C 12 6.5 15.5 4 20 4 C 20 9 16.5 11 12 11'],
+    people: ['.05 .42 .52', 'O 8.5 8 3 O 16.5 9 2.3 M 2.8 19.5 C 2.8 12.5 14.2 12.5 14.2 19.5 M 16 14.3 C 19 14 21.2 16 21.2 19.5'],
+    form: ['.12 .31 .55', 'M 6 5 L 18 5 L 18 21 L 6 21 Z M 9.5 3 L 14.5 3 L 14.5 7 L 9.5 7 Z M 9 12 L 15 12 M 9 16 L 15 16'],
+    food: ['.76 .29 .07', HELP_ART['Free food'][1]],
+    gift: ['.54 .35 0', 'M 3 8 L 21 8 L 21 12 L 3 12 Z M 5 12 L 5 20.5 L 19 20.5 L 19 12 M 12 8 L 12 20.5 M 12 8 C 6 8 6 2.5 9 3 C 11 3.5 12 6 12 8 C 12 6 13 3.5 15 3 C 18 2.5 18 8 12 8'],
+    heart: ['.7 .16 .42', HELP_ART['Crisis & safety'][1]]
+  };
+  function helpPdf(paper) {
     var wid = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
     var pages = [], cur, y, L = 48, R = 564;
-    function enc(s) { return String(s).replace(/[\u2018\u2019]/g, '\x92').replace(/\u2013/g, '\x96').replace(/\u2014/g, '\x97').replace(/[\u201c\u201d]/g, '"').replace(/[^\x20-\x7e\x92\x96\x97\xa0-\xff]/g, '?'); }
+    function enc(s) { return String(s).replace(/[\u2018\u2019]/g, '\x92').replace(/\u2013/g, '\x96').replace(/\u2014/g, '\x97').replace(/\u201c/g, '\x93').replace(/\u201d/g, '\x94').replace(/[^\x20-\x7e\x92-\x97\xa0-\xff]/g, '?'); }
     function esc(s) { return s.replace(/([\\()])/g, '\\$1'); }
     function width(s, z) { var t = 0; for (var i = 0; i < s.length; i++) t += wid[s.charCodeAt(i) - 32] || 556; return t * z / 1000; }
     function text(s, x, z, bold, rgb) { cur.s += 'BT /F' + (bold ? 2 : 1) + ' ' + z + ' Tf ' + rgb + ' rg ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Td (' + esc(s) + ') Tj ET\n'; }
@@ -551,9 +622,51 @@
     }
     function rule(w, rgb) { cur.s += rgb + ' RG ' + w + ' w ' + L + ' ' + y.toFixed(1) + ' m ' + R + ' ' + y.toFixed(1) + ' l S\n'; }
     function link(x, w, url) { cur.a.push('<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[' + [x, y - 3, x + w, y + 10].map(function (n) { return n.toFixed(1); }).join(' ') + ']/A<</S/URI/URI(' + esc(url) + ')>>>>'); }
-    function page() { cur = { s: '', a: [] }; pages.push(cur); y = 752; }
+    function page() { cur = { s: '', a: [], f: [] }; pages.push(cur); y = 752; }
     function wrap(s, max) { var out = [], line = ''; enc(s).split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (line && width(t, 10.5) > max) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
     var BLUE = '.12 .31 .55', INK = '0 0 0', GRAY = '.27 .27 .27';
+    /* ---- draws one of PAPERS ---- */
+    var bwid = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+    function wide(s, z, bold) { var t = 0; for (var i = 0; i < s.length; i++) t += (bold ? bwid : wid)[s.charCodeAt(i) - 32] || { '\x92': 222, '\x93': 333, '\x94': 333, '\xb7': 278 }[s[i]] || 556; return t * z / 1000; }
+    function rich(s, x, max, z, lead) { // wraps words and **bold**; returns where the last line ends
+      var bold = false, at = x; y -= lead;
+      enc(s).split('**').forEach(function (part) {
+        part.split(/( )/).forEach(function (w) { if (!w) return; var n = wide(w, z, bold); if (w !== ' ' && at + n > x + max) { at = x; y -= lead; } if (w !== ' ') text(w, at, z, bold, INK); if (w !== ' ' || at > x) at += n; });
+        bold = !bold;
+      });
+      return at;
+    }
+    function fill(rgb, x, b, w, t) { cur.s += rgb + ' rg ' + [x, b, w, t].map(function (n) { return n.toFixed(1); }).join(' ') + ' re f\n'; }
+    function blank(x, w, tip, t) { t = t || 15; fill('.93 .95 .98', x, y - 4, w, t); cur.f.push(['Tx', x, y - 4, w, t, tip]); }
+    function tick(x, tip) { cur.s += '.27 .27 .27 RG 1 w ' + (x + .5) + ' ' + (y - 1).toFixed(1) + ' 10 10 re S\n'; cur.f.push(['Btn', x, y - 1.5, 11, 11, tip]); }
+    function plain(s) { return s.replace(/\*\*/g, ''); }
+    function drawPaper(p) {
+      var num = 0, W = R - L; page();
+      cur.s += 'q .75 0 0 -.75 ' + L + ' 756 cm .18 .43 .71 rg 14 0 m 50 0 l 58 0 64 6 64 14 c 64 50 l 64 58 58 64 50 64 c 14 64 l 6 64 0 58 0 50 c 0 14 l 0 6 6 0 14 0 c f 1 1 1 rg ' + circle(32, 7.5, 1.6) + 'f 32 9.5 m 35.2 21.5 l 28.8 21.5 l h f 28.5 21 7 10 re 21 30 22 7 re 11 36 42 14 re 8 51 48 3 re f .18 .43 .71 rg ' + [15, 20, 25, 31, 37, 42, 47].map(function (n) { return n + ' 40 2 7 re '; }).join('') + '31 24 2 5 re f Q\n';
+      y = 734; text(enc(p.title || p.n), L + 60, 20, true, BLUE); y = 715; text(enc(p.sub), L + 60, 11, true, '.63 .19 .06'); y = 704;
+      p.v.forEach(function (o, i) {
+        var k = o[0], prev = (p.v[i - 1] || [])[0], x;
+        if (k === 'page') { page(); y = 764; }
+        else if (k === 'h') { var art = PAPER_ART[o[1]]; num = 0; y -= 26; symbol(art, L, y + 4.5); text(enc(o[2]), L + 27, 13.5, true, art[0]); y -= 9; rule(1.2, art[0]); y -= 3; }
+        else if (k === 'p') { if (prev === 'f') y -= 5; rich(o[1], L, W, 11, 14.5); y -= 2; }
+        else if (k === 'n' || k === 'b') { y -= 3.5; x = y; y -= 14.5; text(k === 'n' ? ++num + '.' : '\x95', L, 11, false, INK); y = x; rich(o[1], L + 18, W - 18, 11, 14.5); }
+        else if (k === 'c' || k === 'cc') {
+          y -= 4; var top = y;
+          x = rich(o[1], L + 19, k === 'c' ? W - 19 : W / 2 - 24, 11, 14.5); var low = y; y = top - 14.5; tick(L, plain(o[1])); y = low;
+          if (k === 'c' && o[2]) blank(x + 8, o[2], plain(o[1]));
+          if (k === 'cc') { y = top; x = rich(o[2], L + W / 2 + 19, W / 2 - 24, 11, 14.5); tick(L + W / 2, o[2]); if (o[3]) blank(x + 8, o[3], o[2]); y = low; }
+        }
+        else if (k === 'f') { y -= 21; [o[1], o[2]].forEach(function (s, j) { var at = L + j * W / 2, n = wide(s, 11, false) + 7; text(enc(s), at, 11, false, INK); blank(at + n, W / 2 - n - (j ? 0 : 14), s); }); }
+        else if (k === 'note') { y -= 10; fill('.95 .96 .97', L, y - 39, W, 39); fill('.75 .13 .2', L, y - 39, 3, 39); y -= 2; rich(o[1], L + 12, W - 20, 10, 14); y -= 7; }
+        else if (k === 't') {
+          var cols = o.slice(2), at = L; y -= 26; fill('.07 .45 .33', L, y, W, 20);
+          cols.forEach(function (c) { y += 6.5; text(c[0], at + 5, 10, true, '1 1 1'); y -= 6.5; at += c[1]; });
+          for (var r = 0; r < o[1]; r++) { y -= 26; at = L; cols.forEach(function (c) { cur.s += '.6 .6 .6 RG .6 w ' + at + ' ' + y.toFixed(1) + ' ' + c[1] + ' 26 re S\n'; y += 5.5; blank(at + 1.5, c[1] - 3, c[0], 23); y -= 5.5; at += c[1]; }); }
+          y -= 5;
+        }
+      });
+    }
+    if (paper) drawPaper(paper); else {
     page(); y = 738; text('Community Resources', L, 22, true, BLUE);
     y -= 17; text(enc('Local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.'), L, 10.5, false, INK); y -= 10;
     HELP.forEach(function (g) {
@@ -576,15 +689,24 @@
         y -= 6; rule(.4, '.8 .8 .8');
       });
     });
-    var objs = ['<</Type/Catalog/Pages 2 0 R>>', '', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>', '<</Title(Idaho Falls Community Resources)>>'], kids = [];
+    }
+    var objs = ['<</Type/Catalog/Pages 2 0 R>>', '', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>', '<</Title(' + (paper ? paper.n : 'Idaho Falls Community Resources') + ')>>'], kids = [], fields = [];
+    var mark = function (box, ops) { objs.push('<</Type/XObject/Subtype/Form/BBox[0 0 ' + box + ']/Length ' + ops.length + '>>stream\n' + ops + '\nendstream'); return objs.length + ' 0 R'; }, sq = '1 1 1 rg .27 .27 .27 RG 1 w .5 .5 10 10 re B ', off, on;
+    if (pages.some(function (p) { return p.f.length; })) { off = mark('11 11', sq); on = mark('11 11', sq + '.12 .31 .55 RG 1.8 w 1 J 1 j 2.6 5.6 m 4.7 3.2 l 8.5 8.2 l S'); }
     pages.forEach(function (p, i) {
-      cur = p; y = 26; text(enc('Idaho Falls community resources \u00b7 ' + HELP_CHECKED), L, 9, false, GRAY);
-      var n = 'Page ' + (i + 1) + ' of ' + pages.length; text(n, R - width(n, 9), 9, false, GRAY);
+      cur = p; y = 26; text(enc(paper ? paper.foot : 'Idaho Falls community resources \u00b7 ' + HELP_CHECKED), L, paper ? 10 : 9, !!paper, GRAY);
+      var n = 'Page ' + (i + 1) + ' of ' + pages.length; if (pages.length > 1) text(n, R - width(n, 9), 9, false, GRAY);
+      p.f.forEach(function (w) {
+        var tick = w[0] === 'Btn';
+        objs.push('<</Type/Annot/Subtype/Widget/F 4/FT/' + w[0] + '/T(f' + (fields.length + 1) + ')/TU(' + esc(enc(w[5])) + ')/Rect[' + [w[1], w[2], w[1] + w[3], w[2] + w[4]].map(function (n) { return n.toFixed(1); }).join(' ') + ']' + (tick ? '/MK<</CA(4)>>/DA(/ZaDb 10 Tf .12 .31 .55 rg)/V/Off/AS/Off/AP<</N<</Off ' + off + '/Yes ' + on + '>>>>' : '/DA(/F1 10 Tf 0 g)') + '>>');
+        fields.push(objs.length + ' 0 R'); p.a.push(objs.length + ' 0 R');
+      });
       objs.push('<</Length ' + p.s.length + '>>stream\n' + p.s + '\nendstream');
-      objs.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ' + objs.length + ' 0 R/Annots[' + p.a.join('') + ']>>');
+      objs.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ' + objs.length + ' 0 R/Annots[' + p.a.join(' ') + ']>>');
       kids.push(objs.length + ' 0 R');
     });
     objs[1] = '<</Type/Pages/Count ' + kids.length + '/Kids[' + kids.join(' ') + ']>>';
+    if (fields.length) objs[0] = '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[' + fields.join(' ') + ']/DA(/F1 10 Tf 0 g)/DR<</Font<</F1 3 0 R/ZaDb<</Type/Font/Subtype/Type1/BaseFont/ZapfDingbats>>>>>>>>>>';
     var out = '%PDF-1.4\n', at = [];
     objs.forEach(function (o, i) { at.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
     var xref = out.length;
@@ -592,21 +714,32 @@
     var bytes = new Uint8Array(out.length); for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i);
     return new Blob([bytes], { type: 'application/pdf' });
   }
-  function downloadPdf() {
-    var url = URL.createObjectURL(helpPdf()), a = h('a', { href: url, download: HELP_PDF });
+  function downloadPdf(paper) {
+    var url = URL.createObjectURL(helpPdf(paper)), a = h('a', { href: url, download: paper ? paper.n + '.pdf' : HELP_PDF });
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60e3);
   }
   /* Phones: the share sheet attaches the PDF to an email or text. Computers: download it and open a new email, since a web page can't attach a file. */
-  function emailPdf() {
-    var file = null; try { file = new File([helpPdf()], HELP_PDF, { type: 'application/pdf' }); } catch (e) { }
-    if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Idaho Falls community resources' }).catch(function () { }); return; }
-    downloadPdf(); toast('PDF downloaded. Attach it to the email.');
-    setTimeout(function () { location.href = 'mailto:?subject=' + encodeURIComponent('Idaho Falls community resources') + '&body=' + encodeURIComponent('Here is a list of local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.'); }, 800);
+  function emailPdf(paper) {
+    var name = paper ? paper.n : 'Idaho Falls community resources', body = paper ? 'Here is ' + name + ' from ' + (W.name || 'the ward') + '.' : 'Here is a list of local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.';
+    var file = null; try { file = new File([helpPdf(paper)], paper ? paper.n + '.pdf' : HELP_PDF, { type: 'application/pdf' }); } catch (e) { }
+    if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(function () { }); return; }
+    downloadPdf(paper); toast('PDF downloaded. Attach it to the email.');
+    setTimeout(function () { location.href = 'mailto:?subject=' + encodeURIComponent(name) + '&body=' + encodeURIComponent(body); }, 800);
+  }
+  function papers(keys) {
+    return h('div', { class: 'rows' }, keys.map(function (k) {
+      var p = PAPERS[k];
+      return h('div', { class: 'row noprint', style: 'cursor:default;align-items:flex-start;flex-wrap:wrap' },
+        h('div', { class: 'rt', style: 'flex:1 1 220px' }, h('b', null, p.n), h('small', null, p.d)),
+        h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
+          h('button', { class: 'btn sm primary', 'aria-label': 'Download ' + p.n, onclick: function () { downloadPdf(p); } }, 'Download PDF'),
+          h('button', { class: 'btn sm', 'aria-label': 'Email ' + p.n, onclick: function () { emailPdf(p); } }, 'Email PDF')));
+    }));
   }
   function resources() {
     return [
       h('div', { class: 'hd' }, h('h2', null, 'Community resources'), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' },
-        h('button', { class: 'btn primary noprint', onclick: downloadPdf }, 'Download PDF'), h('button', { class: 'btn noprint', onclick: emailPdf }, 'Email PDF'), h('button', { class: 'btn noprint', onclick: function () { window.print(); } }, 'Print'))),
+        h('button', { class: 'btn primary noprint', onclick: function () { downloadPdf(); } }, 'Download PDF'), h('button', { class: 'btn noprint', onclick: function () { emailPdf(); } }, 'Email PDF'), h('button', { class: 'btn noprint', onclick: function () { window.print(); } }, 'Print'))),
       h('p', { class: 'muted', style: 'font-size:.88rem;margin:0' }, 'Help in Idaho Falls for anyone who needs it. Checked ' + HELP_CHECKED + '. Hours change, so call before sending someone. In an emergency, call 911.')
     ].concat(HELP.map(function (g) {
       return [h('div', { class: 'hd' }, h('div', { class: 'grp', style: 'margin:6px 2px' }, g[0]), h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + g[0], onclick: function () { sendText(g[0] + '\n\n' + helpText(g[1])); } }, 'Share list')),
@@ -664,7 +797,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, resources: resources, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, resources: resources, papers: papers, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
