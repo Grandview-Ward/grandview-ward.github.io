@@ -13,10 +13,10 @@
     ['secretary', 'Exec. Secretary', 'Prayers & scheduling'],
     ['clerk', 'Ward Clerk', 'Records & reports'],
     ['welfare', 'Welfare', 'Locked \u00b7 Bishop, RS & EQ'],
+    ['resources', 'Resources', 'Local help'],
     ['calendar', 'Calendar', 'Google Calendar'],
     ['agenda', 'Agenda', 'Meetings & to-dos'],
-    ['handbook', 'Handbook', 'General Handbook'],
-    ['settings', 'Settings', 'Bishopric & email']
+    ['handbook', 'Handbook', 'General Handbook']
   ];
   var DONE_CALL = /recorded|declined/i;
 
