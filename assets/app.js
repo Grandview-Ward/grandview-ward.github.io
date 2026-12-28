@@ -24,6 +24,7 @@
     secretary: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M8.5 11l2 2 4-4"/><path d="M8.5 17h7"/>',
     rseq: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15 14.6c.6-.2 1.3-.3 2-.3 2.5 0 4.5 2 4.5 4.5"/>',
     activities: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
+    resources: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',
     handbook: '<path d="M4 4.5A1.5 1.5 0 015.5 3H19v15H5.5A1.5 1.5 0 004 19.5z"/><path d="M4 19.5A1.5 1.5 0 005.5 21H19v-3"/><path d="M9 7h6M9 10h4"/>',
     agenda: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'
@@ -473,8 +474,8 @@
     ] };
   }
 
-  /* Community help in Idaho Falls, shown on RS & EQ and Welfare. To change one, edit it here.
-     n: name, d: what they do, p: phone, a: address, w: when, u: website */
+  /* Community help in Idaho Falls, shown on the Resources page, RS & EQ and Welfare. To change one, edit it here.
+     n: name, d: what they do, c: who to ask for, p: phone, e: email, a: address, w: when, u: website */
   var HELP_CHECKED = 'December 2026';
   var HELP = [
     ['Start here', [
@@ -490,7 +491,7 @@
       { n: 'WIC', d: 'Food for pregnant women, new mothers, babies and children under 5 (Eastern Idaho Public Health)', p: '208-522-0310', a: '1250 Hollipark Dr', w: 'Mon\u2013Fri 8\u20135, closed noon\u20131', u: 'https://eiph.id.gov/office-locations/' },
       { n: 'Senior meals', d: 'Hot lunches at the senior center, or delivered to homebound seniors 60 and over', u: 'https://www.ifsccc.org/services' }]],
     ['Shelter & housing', [
-      { n: 'Housing Access Point (CLUB, Inc.)', d: 'First call for anyone homeless or about to be', p: '208-529-4673', w: 'Mon, Tue, Thu, Fri 9\u20135. Call before going.', u: 'https://www.idahohousing.com/homeless-resources/' },
+      { n: 'CLUB, Inc. (Housing Access Point)', d: 'First call for anyone homeless or about to be', c: 'Robert Swiston, Housing Specialist', p: '208-529-4673', e: 'info@clubinc.org', a: '555 4th Street', w: 'Mon, Tue, Thu, Fri 9\u20135. Call before going.', u: 'https://www.clubinc.org/' },
       { n: 'City of Refuge', d: 'Men\u2019s shelter (Rescue Mission)', p: '208-552-5575', a: '840 Park Ave' },
       { n: 'Ruth House', d: 'Women\u2019s shelter (Rescue Mission main line)', p: '208-745-3352', a: '3130 S Yellowstone Hwy' },
       { n: 'The Haven', d: 'Shelter for women with children (Rescue Mission)', p: '208-523-6413', a: '2480 S Yellowstone Hwy' },
@@ -514,7 +515,7 @@
       { n: 'Greater Idaho Falls Transit', d: 'On-demand rides around town', p: '208-999-4438' },
       { n: 'Homeless veterans call center', d: 'For veterans who are homeless or close to it', p: '877-424-3838', w: '24 hours' }]]
   ];
-  function helpText(list) { return list.map(function (x) { return [x.n, x.d, x.p && 'Call ' + x.p, x.a && x.a + ', Idaho Falls', x.w].filter(Boolean).join('\n'); }).join('\n\n'); }
+  function helpText(list) { return list.map(function (x) { return [x.n, x.d, x.c && 'Ask for ' + x.c, x.p && 'Call ' + x.p, x.e, x.a && x.a + ', Idaho Falls', x.w].filter(Boolean).join('\n'); }).join('\n\n'); }
   function sendText(text) {
     if (navigator.share) navigator.share({ text: text }).catch(function () { });
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Copied. Paste it in a text or email.'); }, function () { toast('Could not copy', true); });
@@ -527,10 +528,11 @@
       return [h('div', { class: 'hd' }, h('div', { class: 'grp', style: 'margin:6px 2px' }, g[0]), h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + g[0], onclick: function () { sendText(g[0] + '\n\n' + helpText(g[1])); } }, 'Share list')),
         h('div', { class: 'rows' }, g[1].map(function (x) {
           return h('div', { class: 'row', style: 'cursor:default;align-items:flex-start;flex-wrap:wrap' },
-            h('div', { class: 'rt', style: 'flex:1 1 220px' }, h('b', null, x.n), h('small', null, x.d), x.w ? h('small', null, x.w) : null,
+            h('div', { class: 'rt', style: 'flex:1 1 220px' }, h('b', null, x.n), h('small', null, x.d), x.c ? h('small', null, 'Ask for ' + x.c) : null, x.w ? h('small', null, x.w) : null,
               x.a ? h('small', null, h('a', { style: 'color:var(--accent-dark)', target: '_blank', rel: 'noopener', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.a + ', Idaho Falls, ID') }, x.a)) : null),
             h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
               x.p ? h('a', { class: 'btn sm primary', href: 'tel:' + x.p.replace(/\D/g, '') }, x.p) : null,
+              x.e ? h('a', { class: 'btn sm noprint', href: 'mailto:' + x.e }, 'Email') : null,
               x.u ? h('a', { class: 'btn sm noprint', href: x.u, target: '_blank', rel: 'noopener' }, 'Website') : null,
               h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + x.n, onclick: function () { sendText(helpText([x])); } }, 'Share')));
         }))];
