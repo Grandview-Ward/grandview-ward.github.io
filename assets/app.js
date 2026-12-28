@@ -475,7 +475,7 @@
   }
 
   /* Community help in Idaho Falls, shown on the Resources page, RS & EQ and Welfare. To change one, edit it here.
-     n: name, d: what they do, c: who to ask for, p: phone, e: email, a: address, w: when, u: website */
+     n: name, d: what they do, c: who to ask for, p: phone, e: email, a: address, w: when, u: website, l: button name if it isn't a website */
   var HELP_CHECKED = 'December 2026';
   var HELP = [
     ['Start here', [
@@ -498,6 +498,7 @@
       { n: 'Promise Ridge', d: 'Emergency shelter for women with children', p: '208-346-8320', a: '288 N Ridge Ave' }]],
     ['Rent, utilities & heat', [
       { n: 'EICAP', d: 'Heating bills, weatherization, housing, Head Start and senior services', p: '208-522-5391', a: '935 E Lincoln Rd', w: 'Heating help runs Nov 1 \u2013 Mar 31', u: 'https://www.eicap.org/' },
+      { n: 'LIHEAP heating help (EICAP)', d: 'Helps pay winter heating bills for people with low incomes, especially seniors and people with disabilities', p: '208-522-5391', a: '935 E Lincoln Rd', w: 'Nov 1 \u2013 Mar 31', u: 'https://www.eicap.org/wp-content/uploads/LIHEAP-Application.pdf', l: 'Application' },
       { n: 'Salvation Army', d: 'Rent and utility help for a limited number each month', p: '208-522-7200', a: '605 N Boulevard' },
       { n: 'Community Council of Idaho', d: 'Some food, rent and utility help', p: '208-524-0980', a: '1349 S Holmes Ave' }]],
     ['Clothing & furniture', [
@@ -550,7 +551,7 @@
         lines.forEach(function (l) { y -= 13.2; text(l[0], L, 10.5, false, l[1]); });
         if (x.u || x.e) {
           y -= 13.2; var at = L;
-          [x.u && [x.u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], x.u], x.e && [x.e, 'mailto:' + x.e]].filter(Boolean).forEach(function (l) {
+          [x.u && [(x.l ? x.l + ': ' : '') + x.u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], x.u], x.e && [x.e, 'mailto:' + x.e]].filter(Boolean).forEach(function (l) {
             var w = width(l[0], 10.5); text(l[0], at, 10.5, false, BLUE); link(at, w, l[1]); at += w + 14;
           });
         }
@@ -598,7 +599,7 @@
             h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' },
               x.p ? h('a', { class: 'btn sm primary', href: 'tel:' + x.p.replace(/\D/g, '') }, x.p) : null,
               x.e ? h('a', { class: 'btn sm noprint', href: 'mailto:' + x.e }, 'Email') : null,
-              x.u ? h('a', { class: 'btn sm noprint', href: x.u, target: '_blank', rel: 'noopener' }, 'Website') : null,
+              x.u ? h('a', { class: 'btn sm noprint', href: x.u, target: '_blank', rel: 'noopener' }, x.l || 'Website') : null,
               h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + x.n, onclick: function () { sendText(helpText([x])); } }, 'Share')));
         }))];
     }));
