@@ -502,6 +502,8 @@
       { n: 'Community Council of Idaho', d: 'Some food, rent and utility help', p: '208-524-0980', a: '1349 S Holmes Ave' }]],
     ['Clothing & furniture', [
       { n: 'St. Vincent de Paul thrift store', d: 'Low-cost clothing and household goods; ask about help with basic needs', p: '208-528-9979', a: '805 S Holmes Ave', w: 'Mon\u2013Sat 9\u20135:30' }]],
+    ['Disability & independent living', [
+      { n: 'LIFE, Inc.', d: 'Center for Independent Living. Helps people with disabilities live independently; ask about in-home care and help getting services.', p: '208-529-8610', e: 'info@idlife.org', a: '985 S Capital Ave', w: 'Mon\u2013Fri 8\u20135. Call before going.', u: 'https://www.idlife.org/' }]],
     ['Doctor, dentist & medicine', [
       { n: 'Community Family Clinic', d: 'Medical care and counseling, priced by income. Dental: 208-281-1222.', p: '208-528-7655', a: '2100 Alan St', u: 'https://idahocfc.org/' },
       { n: 'FreeMed', d: 'Free or low-cost prescriptions for people without insurance', p: '208-528-6337', a: '301 S Boulevard', w: 'Mon\u2013Thu 9\u20132' }]],
@@ -520,9 +522,72 @@
     if (navigator.share) navigator.share({ text: text }).catch(function () { });
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Copied. Paste it in a text or email.'); }, function () { toast('Could not copy', true); });
   }
+  /* Builds the PDF from HELP, so it always matches the page. */
+  var HELP_PDF = 'Idaho Falls Community Resources.pdf';
+  function helpPdf() {
+    var wid = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+    var pages = [], cur, y, L = 48, R = 564;
+    function enc(s) { return String(s).replace(/[\u2018\u2019]/g, '\x92').replace(/\u2013/g, '\x96').replace(/\u2014/g, '\x97').replace(/[\u201c\u201d]/g, '"').replace(/[^\x20-\x7e\x92\x96\x97\xa0-\xff]/g, '?'); }
+    function esc(s) { return s.replace(/([\\()])/g, '\\$1'); }
+    function width(s, z) { var t = 0; for (var i = 0; i < s.length; i++) t += wid[s.charCodeAt(i) - 32] || 556; return t * z / 1000; }
+    function text(s, x, z, bold, rgb) { cur.s += 'BT /F' + (bold ? 2 : 1) + ' ' + z + ' Tf ' + rgb + ' rg ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Td (' + esc(s) + ') Tj ET\n'; }
+    function rule(w, rgb) { cur.s += rgb + ' RG ' + w + ' w ' + L + ' ' + y.toFixed(1) + ' m ' + R + ' ' + y.toFixed(1) + ' l S\n'; }
+    function link(x, w, url) { cur.a.push('<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[' + [x, y - 3, x + w, y + 10].map(function (n) { return n.toFixed(1); }).join(' ') + ']/A<</S/URI/URI(' + esc(url) + ')>>>>'); }
+    function page() { cur = { s: '', a: [] }; pages.push(cur); y = 752; }
+    function wrap(s, max) { var out = [], line = ''; enc(s).split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (line && width(t, 10.5) > max) { out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; }
+    var BLUE = '.12 .31 .55', INK = '0 0 0', GRAY = '.27 .27 .27';
+    page(); y = 738; text('Community Resources', L, 22, true, BLUE);
+    y -= 17; text(enc('Local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.'), L, 10.5, false, INK); y -= 10;
+    HELP.forEach(function (g) {
+      g[1].forEach(function (x, i) {
+        var lines = wrap(x.d + (x.c ? '. Ask for ' + x.c + '.' : ''), 405).map(function (s) { return [s, INK]; })
+          .concat(wrap([x.a, x.w].filter(Boolean).join(' \u00b7 '), 405).map(function (s) { return [s, GRAY]; }));
+        var tall = 24 + lines.length * 13.2 + (x.u || x.e ? 13.2 : 0);
+        if (y - tall - (i ? 0 : 28) < 44) page();
+        if (!i) { y -= 20; text(enc(g[0]), L, 12.5, true, BLUE); y -= 6; rule(1.2, BLUE); }
+        y -= 14; text(enc(x.n), L, 10.5, true, INK);
+        if (x.p) { var pw = width(x.p, 12); text(x.p, R - pw, 12, true, BLUE); link(R - pw, pw, 'tel:' + x.p.replace(/\D/g, '')); }
+        lines.forEach(function (l) { y -= 13.2; text(l[0], L, 10.5, false, l[1]); });
+        if (x.u || x.e) {
+          y -= 13.2; var at = L;
+          [x.u && [x.u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], x.u], x.e && [x.e, 'mailto:' + x.e]].filter(Boolean).forEach(function (l) {
+            var w = width(l[0], 10.5); text(l[0], at, 10.5, false, BLUE); link(at, w, l[1]); at += w + 14;
+          });
+        }
+        y -= 6; rule(.4, '.8 .8 .8');
+      });
+    });
+    var objs = ['<</Type/Catalog/Pages 2 0 R>>', '', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>', '<</Title(Idaho Falls Community Resources)>>'], kids = [];
+    pages.forEach(function (p, i) {
+      cur = p; y = 26; text(enc('Idaho Falls community resources \u00b7 ' + HELP_CHECKED), L, 9, false, GRAY);
+      var n = 'Page ' + (i + 1) + ' of ' + pages.length; text(n, R - width(n, 9), 9, false, GRAY);
+      objs.push('<</Length ' + p.s.length + '>>stream\n' + p.s + '\nendstream');
+      objs.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents ' + objs.length + ' 0 R/Annots[' + p.a.join('') + ']>>');
+      kids.push(objs.length + ' 0 R');
+    });
+    objs[1] = '<</Type/Pages/Count ' + kids.length + '/Kids[' + kids.join(' ') + ']>>';
+    var out = '%PDF-1.4\n', at = [];
+    objs.forEach(function (o, i) { at.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var xref = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + at.map(function (n) { return ('000000000' + n).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<</Size ' + (objs.length + 1) + '/Root 1 0 R/Info 5 0 R>>\nstartxref\n' + xref + '\n%%EOF';
+    var bytes = new Uint8Array(out.length); for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i);
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+  function downloadPdf() {
+    var url = URL.createObjectURL(helpPdf()), a = h('a', { href: url, download: HELP_PDF });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60e3);
+  }
+  /* Phones: the share sheet attaches the PDF to an email or text. Computers: download it and open a new email, since a web page can't attach a file. */
+  function emailPdf() {
+    var file = null; try { file = new File([helpPdf()], HELP_PDF, { type: 'application/pdf' }); } catch (e) { }
+    if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Idaho Falls community resources' }).catch(function () { }); return; }
+    downloadPdf(); toast('PDF downloaded. Attach it to the email.');
+    setTimeout(function () { location.href = 'mailto:?subject=' + encodeURIComponent('Idaho Falls community resources') + '&body=' + encodeURIComponent('Here is a list of local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.'); }, 800);
+  }
   function resources() {
     return [
-      h('div', { class: 'hd' }, h('h2', null, 'Community resources'), h('button', { class: 'btn noprint', onclick: function () { window.print(); } }, 'Print')),
+      h('div', { class: 'hd' }, h('h2', null, 'Community resources'), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' },
+        h('button', { class: 'btn primary noprint', onclick: downloadPdf }, 'Download PDF'), h('button', { class: 'btn noprint', onclick: emailPdf }, 'Email PDF'), h('button', { class: 'btn noprint', onclick: function () { window.print(); } }, 'Print'))),
       h('p', { class: 'muted', style: 'font-size:.88rem;margin:0' }, 'Help in Idaho Falls for anyone who needs it. Checked ' + HELP_CHECKED + '. Hours change, so call before sending someone. In an emergency, call 911.')
     ].concat(HELP.map(function (g) {
       return [h('div', { class: 'hd' }, h('div', { class: 'grp', style: 'margin:6px 2px' }, g[0]), h('button', { class: 'btn sm noprint', 'aria-label': 'Share ' + g[0], onclick: function () { sendText(g[0] + '\n\n' + helpText(g[1])); } }, 'Share list')),
