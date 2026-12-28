@@ -195,6 +195,8 @@
           h('a', { class: 'btn', href: 'mailto:?subject=' + encodeURIComponent('Self-Reliance Plan') + '&body=' + encodeURIComponent(srMessage()) }, 'Email it'),
           h('button', { class: 'btn', onclick: copy }, 'Copy message'),
           navigator.share ? h('button', { class: 'btn', onclick: function () { navigator.share({ text: srMessage() }).catch(function () {}); } }, 'Share') : null)),
+      App.papers ? h('div', { class: 'grp' }, 'To go with it') : null,
+      App.papers ? App.papers(['member', 'checklist']) : null,
       h('div', { class: 'grp' }, 'What the message says'),
       h('div', { class: 'card', style: 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:.93rem' }, srMessage()),
       h('p', { class: 'muted', style: 'font-size:.82rem;margin:0' }, 'Give completed forms to the bishop. Don\u2019t put what\u2019s on them, or who filled one out, in action items or visits.')
