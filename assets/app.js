@@ -719,10 +719,10 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60e3);
   }
   /* Phones: the share sheet attaches the PDF to an email or text. Computers: download it and open a new email, since a web page can't attach a file. */
-  function emailPdf(paper) {
-    var name = paper ? paper.n : 'Idaho Falls community resources', body = paper ? 'Here is ' + name + ' from ' + (W.name || 'the ward') + '.' : 'Here is a list of local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.';
+  function emailPdf(paper, subject, message) {
+    var name = subject || (paper ? paper.n : 'Idaho Falls community resources'), body = message || (paper ? 'Here is ' + name + ' from ' + (W.name || 'the ward') + '.' : 'Here is a list of local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.');
     var file = null; try { file = new File([helpPdf(paper)], paper ? paper.n + '.pdf' : HELP_PDF, { type: 'application/pdf' }); } catch (e) { }
-    if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(function () { }); return; }
+    if (file && matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share(message ? { files: [file], title: name, text: message } : { files: [file], title: name }).catch(function () { }); return; }
     downloadPdf(paper); toast('PDF downloaded. Attach it to the email.');
     setTimeout(function () { location.href = 'mailto:?subject=' + encodeURIComponent(name) + '&body=' + encodeURIComponent(body); }, 800);
   }
@@ -797,7 +797,7 @@
     h: h, svg: svg, start: start, paint: paint, header: header, load: load, call: call, save: save, remove: remove,
     form: form, sheet: sheet, confirm: confirmBox, toast: toast, signOut: function () { signOut(false); },
     people: people, me: function () { return auth && auth.user; }, data: function () { return data; },
-    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, resources: resources, papers: papers, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
+    iso: iso, parse: parse, today: today, fmt: fmt, fmtTime: fmtTime, daysUntil: daysUntil, nextSunday: nextSunday, sundays: sundays, days: days, addMin: addMin, fast: fastSunday, conducting: conducting, recentTalk: recentTalk, checkSpeaker: checkSpeaker, talkName: talkName, youthItems: youthItems, childItems: childItems, tdItems: tdItems, ASSIGNMENTS: ASSIGNMENTS, roleTodos: roleTodos, theme: theme, resources: resources, papers: papers, sendPaper: function (k, subject, message) { emailPdf(PAPERS[k], subject, message); }, openMinutes: openMinutes, whoNames: whoNames, wardYear: wardYear, toReserve: toReserve, limited: limited, pages: pages,
     DAYS: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     by: function (k, desc) { return function (a, b) { var x = a[k] || '', y = b[k] || ''; return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1); }; }
   };
