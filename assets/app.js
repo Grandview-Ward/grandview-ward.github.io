@@ -525,6 +525,18 @@
   }
   /* Builds the PDF from HELP, so it always matches the page. */
   var HELP_PDF = 'Idaho Falls Community Resources.pdf';
+  /* The PDF's color and symbol for each section, drawn on a 24 x 24 grid. M: move, L: line, C: curve, Z: close, O: circle. A section not listed here gets the star. */
+  var HELP_ART = {
+    'Start here': ['.72 .45 .05', 'M 12 3 L 14.8 8.9 L 21 9.7 L 16.5 14.1 L 17.6 20.5 L 12 17.4 L 6.4 20.5 L 7.5 14.1 L 3 9.7 L 9.2 8.9 Z'],
+    'Free food': ['.07 .45 .33', 'M 7 3 L 7 21 M 4 3 L 4 8 C 4 11 10 11 10 8 L 10 3 M 17 21 L 17 3 C 13.5 5 13.5 11 14 13 L 17 13'],
+    'Shelter & housing': ['.12 .31 .55', 'M 3 11 L 12 3.5 L 21 11 M 5.5 9 L 5.5 20.5 L 18.5 20.5 L 18.5 9 M 10 20.5 L 10 14 L 14 14 L 14 20.5'],
+    'Rent, utilities & heat': ['.76 .29 .07', 'M 12 3 C 13 7 18 9 18 14.5 C 18 18.5 15.3 21 12 21 C 8.7 21 6 18.5 6 14.5 C 6 12 7.5 10.5 8.5 9 C 9 11 10 11.5 10.5 11.5 C 11.5 9 10.5 6 12 3 Z'],
+    'Clothing & furniture': ['.4 .27 .66', 'M 8.5 4 L 3 7 L 5 11.5 L 7.5 10.5 L 7.5 20 L 16.5 20 L 16.5 10.5 L 19 11.5 L 21 7 L 15.5 4 C 15 6.5 9 6.5 8.5 4 Z'],
+    'Disability & independent living': ['.05 .42 .52', 'O 10.5 4.5 1.8 M 10.5 8.5 L 10.5 14 L 15.5 14 L 18 19.5 M 10.5 10.8 L 15 10.8 M 7.5 11.8 C 4 13.5 3.8 17.8 6.3 19.9 C 9 22 13.3 21 14.3 17.6'],
+    'Doctor, dentist & medicine': ['.75 .13 .2', 'M 9.5 4 L 14.5 4 L 14.5 9.5 L 20 9.5 L 20 14.5 L 14.5 14.5 L 14.5 20 L 9.5 20 L 9.5 14.5 L 4 14.5 L 4 9.5 L 9.5 9.5 Z'],
+    'Crisis & safety': ['.7 .16 .42', 'M 12 20 C 4 14.5 3 11 3 8.8 C 3 4.5 9.5 2.8 12 7.5 C 14.5 2.8 21 4.5 21 8.8 C 21 11 20 14.5 12 20 Z'],
+    'Work, legal, rides & veterans': ['.27 .34 .44', 'M 3.5 8 L 20.5 8 L 20.5 19.5 L 3.5 19.5 Z M 8.5 8 L 8.5 4.5 L 15.5 4.5 L 15.5 8 M 3.5 13 L 20.5 13']
+  };
   function helpPdf() {
     var wid = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
     var pages = [], cur, y, L = 48, R = 564;
@@ -532,6 +544,11 @@
     function esc(s) { return s.replace(/([\\()])/g, '\\$1'); }
     function width(s, z) { var t = 0; for (var i = 0; i < s.length; i++) t += wid[s.charCodeAt(i) - 32] || 556; return t * z / 1000; }
     function text(s, x, z, bold, rgb) { cur.s += 'BT /F' + (bold ? 2 : 1) + ' ' + z + ' Tf ' + rgb + ' rg ' + x.toFixed(1) + ' ' + y.toFixed(1) + ' Td (' + esc(s) + ') Tj ET\n'; }
+    function circle(x, y, r) { var k = r * .5523, p = function () { return [].map.call(arguments, function (n) { return n.toFixed(2); }).join(' '); }; return p(x + r, y) + ' m ' + p(x + r, y + k, x + k, y + r, x, y + r) + ' c ' + p(x - k, y + r, x - r, y + k, x - r, y) + ' c ' + p(x - r, y - k, x - k, y - r, x, y - r) + ' c ' + p(x + k, y - r, x + r, y - k, x + r, y) + ' c '; }
+    function symbol(art, x, mid) {
+      var z = 12 / 24, ops = art[1].replace(/([MLCZO])([^MLCZO]*)/g, function (_, c, n) { n = n.trim(); return c === 'O' ? circle.apply(null, n.split(' ').map(Number)) : n + ' ' + { M: 'm', L: 'l', C: 'c', Z: 'h' }[c] + ' '; });
+      cur.s += art[0] + ' rg ' + circle(x + 10, mid, 10) + 'f\nq ' + z + ' 0 0 ' + -z + ' ' + (x + 4) + ' ' + (mid + 6).toFixed(1) + ' cm 1 1 1 RG 2 w 1 J 1 j ' + ops + 'S Q\n';
+    }
     function rule(w, rgb) { cur.s += rgb + ' RG ' + w + ' w ' + L + ' ' + y.toFixed(1) + ' m ' + R + ' ' + y.toFixed(1) + ' l S\n'; }
     function link(x, w, url) { cur.a.push('<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[' + [x, y - 3, x + w, y + 10].map(function (n) { return n.toFixed(1); }).join(' ') + ']/A<</S/URI/URI(' + esc(url) + ')>>>>'); }
     function page() { cur = { s: '', a: [] }; pages.push(cur); y = 752; }
@@ -540,12 +557,13 @@
     page(); y = 738; text('Community Resources', L, 22, true, BLUE);
     y -= 17; text(enc('Local help in Idaho Falls. Hours change, so call before going. In an emergency, call 911.'), L, 10.5, false, INK); y -= 10;
     HELP.forEach(function (g) {
+      var art = HELP_ART[g[0]] || HELP_ART['Start here'];
       g[1].forEach(function (x, i) {
         var lines = wrap(x.d + (x.c ? '. Ask for ' + x.c + '.' : ''), 405).map(function (s) { return [s, INK]; })
           .concat(wrap([x.a, x.w].filter(Boolean).join(' \u00b7 '), 405).map(function (s) { return [s, GRAY]; }));
         var tall = 24 + lines.length * 13.2 + (x.u || x.e ? 13.2 : 0);
-        if (y - tall - (i ? 0 : 28) < 44) page();
-        if (!i) { y -= 20; text(enc(g[0]), L, 12.5, true, BLUE); y -= 6; rule(1.2, BLUE); }
+        if (y - tall - (i ? 0 : 34) < 44) page();
+        if (!i) { y -= 25; symbol(art, L, y + 4.5); text(enc(g[0]), L + 27, 13.5, true, art[0]); y -= 9; rule(1.2, art[0]); }
         y -= 14; text(enc(x.n), L, 10.5, true, INK);
         if (x.p) { var pw = width(x.p, 12); text(x.p, R - pw, 12, true, BLUE); link(R - pw, pw, 'tel:' + x.p.replace(/\D/g, '')); }
         lines.forEach(function (l) { y -= 13.2; text(l[0], L, 10.5, false, l[1]); });
